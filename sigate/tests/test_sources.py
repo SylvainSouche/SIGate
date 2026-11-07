@@ -109,7 +109,7 @@ def test_seed_basemap_at_has_wmts_only_no_wfs():
     assert BASEMAP_AT.gateway("wfs") is None
 
 
-def test_all_seed_sources_includes_all_thirteen_seeded_sources():
+def test_all_seed_sources_includes_all_twenty_two_seeded_sources():
     sources = all_seed_sources()
     keys = {s.key for s in sources}
     assert keys == {
@@ -126,6 +126,15 @@ def test_all_seed_sources_includes_all_thirteen_seeded_sources():
         "nve_no",
         "vda_it",
         "regione_piemonte",
+        "tirol_at",
+        "salzburg_at",
+        "gurs_si",
+        "arso_si",
+        "ldbv_by",
+        "lfu_by",
+        "bolzano_it",
+        "icgc_es",
+        "slf_ch",
     }
 
 
@@ -310,6 +319,7 @@ def test_seed_norway_geonorge_base_url_matches_the_gateway_modules_own_constant(
     assert gw.base_url == CATALOG_URL
 
 
+# @impl 0f87-6aee-df91-722f
 def test_sources_doc_lists_every_seeded_source_endpoint_and_collection():
     """docs/sources.md is the human-readable list of every bundled backend
     and what it serves. Its counts and descriptions come from live

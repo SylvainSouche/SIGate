@@ -36,10 +36,24 @@ def _make_manager(qgis_app, tmp_path, gateway_type="atom"):
     return ConnectionManager(gateway_type, data_dir_provider=lambda: tmp_path)
 
 
+def _seeded(*gateway_types):
+    """How many seeded gateway instances of these types exist - tests
+    count against the seed rather than a hardcoded number, so adding a
+    source does not break them."""
+    from sigate.sources.seed import all_seed_sources
+
+    return sum(
+        1
+        for source in all_seed_sources()
+        for gateway in source.gateways
+        if gateway.gateway_type in gateway_types
+    )
+
+
 def test_reload_shows_seed_connection(qgis_app, tmp_path):
     manager = _make_manager(qgis_app, tmp_path, gateway_type="atom")
-    assert manager.combo.count() == 1  # IGN, the only seeded atom source
-    assert manager.current_connection().key == "ign_fr"
+    assert manager.combo.count() == _seeded("atom")
+    assert manager.current_connection().key == "ign_fr"  # first seeded atom source
 
 
 def test_new_connection_appears_and_is_selected(qgis_app, tmp_path, no_block_dialogs):
@@ -59,7 +73,7 @@ def test_new_connection_appears_and_is_selected(qgis_app, tmp_path, no_block_dia
     add_or_replace_source(tmp_path, new_source)
     manager.reload_connections(select_key="test_source")
 
-    assert manager.combo.count() == 2
+    assert manager.combo.count() == _seeded("atom") + 1
     assert manager.current_connection().key == "test_source"
     assert (
         manager.current_connection().gateway("atom").base_url
@@ -87,8 +101,8 @@ def test_new_connection_via_ui_flow_rejects_duplicate_key(
     monkeypatch.setattr(ConnectionEditDialog, "exec", fake_exec)
     manager._on_new()
 
-    # rejected - still just the one original seed connection
-    assert manager.combo.count() == 1
+    # rejected - still just the original seed connections
+    assert manager.combo.count() == _seeded("atom")
 
 
 def test_edit_updates_user_added_connection(qgis_app, tmp_path, no_block_dialogs):
@@ -273,7 +287,7 @@ def test_source_with_one_gateway_of_a_type_gets_one_plain_labelled_entry(
     instances existed at all: one entry, plain display name, no role
     suffix."""
     manager = _make_manager(qgis_app, tmp_path, gateway_type="atom")
-    assert manager.combo.count() == 1
+    assert manager.combo.count() == _seeded("atom")
     assert manager.combo.itemText(0) == "IGN (France)"
 
 
@@ -361,10 +375,8 @@ def test_gateway_type_accepts_a_list_and_lists_both_types_together(qgis_app, tmp
         manager.combo.itemData(i)[1].gateway_type for i in range(manager.combo.count())
     }
     assert types_seen == {"atom", "stac"}
-    # 1 atom instance (IGN) + 12 stac instances (swisstopo) + 1 stac
-    # instance (geodienste.ch's Gefahrenkarten) confirmed elsewhere in
-    # test_sources.py
-    assert manager.combo.count() == 14
+    assert manager.combo.count() == _seeded("atom", "stac")
+    assert _seeded("stac") >= 13  # swisstopo's 12 + geodienste.ch's Gefahrenkarten
 
 
 def test_current_gateway_reflects_the_actual_selected_type_not_a_fixed_one(
@@ -696,3 +708,112 @@ def test_organisation_survives_a_save_and_load_roundtrip(qgis_app, tmp_path):
 
     add_or_replace_source(tmp_path, _wfs_source("o1", "Whatever", organisation="Acme"))
     assert load_user_overrides(tmp_path)[0].organisation == "Acme"
+
+
+# --- read-only view of built-in connections -----------------------------------
+
+
+def _capture_dialog(monkeypatch):
+    """Replaces ConnectionEditDialog.exec so the dialog the manager opens
+    can be inspected instead of blocking the headless test."""
+    from sigate.ui.connection_manager import ConnectionEditDialog
+
+    shown = []
+
+    def fake_exec(self):
+        shown.append(self)
+        return 0
+
+    monkeypatch.setattr(ConnectionEditDialog, "exec", fake_exec)
+    return shown
+
+
+def test_edit_on_a_built_in_connection_opens_a_read_only_dialog_not_an_error(
+    qgis_app, tmp_path, monkeypatch
+):
+    from qgis.PyQt.QtWidgets import QMessageBox
+
+    popups = []
+    monkeypatch.setattr(
+        QMessageBox, "information", staticmethod(lambda *a, **k: popups.append(a))
+    )
+    shown = _capture_dialog(monkeypatch)
+    manager = _make_manager(qgis_app, tmp_path, gateway_type="atom")
+    assert manager.current_connection().key == "ign_fr"  # a seeded entry
+
+    manager._on_edit()
+
+    assert popups == []  # no error message any more
+    assert len(shown) == 1
+    dialog = shown[0]
+    assert dialog.read_only
+    assert dialog.key_edit.text() == "ign_fr"
+    assert dialog.name_edit.text() == "IGN (France)"
+    assert dialog.url_edit.text() == manager.current_gateway().base_url
+    for edit in (
+        dialog.key_edit,
+        dialog.name_edit,
+        dialog.country_edit,
+        dialog.url_edit,
+    ):
+        assert edit.isReadOnly()
+        assert edit.isEnabled()  # enabled, so the text can be selected and copied
+    assert dialog.extra_edit.isReadOnly()
+
+
+def test_the_read_only_dialog_shows_the_selected_gateway_not_the_first_of_its_type(
+    qgis_app, tmp_path, monkeypatch
+):
+    shown = _capture_dialog(monkeypatch)
+    manager = _make_manager(qgis_app, tmp_path, gateway_type="wfs")
+    index = next(
+        i
+        for i in range(manager.combo.count())
+        if "Hydrography" in manager.combo.itemText(i)
+    )
+    manager.combo.setCurrentIndex(index)
+    expected = manager.current_gateway().base_url
+    assert "bdtre_idro" in expected
+
+    manager._on_edit()
+
+    assert shown[0].url_edit.text() == expected
+    assert shown[0].extra_edit.toPlainText().startswith("role=BDTRE Hydrography")
+
+
+def test_the_read_only_dialog_has_only_a_close_button_and_changes_nothing(
+    qgis_app, tmp_path, monkeypatch
+):
+    from qgis.PyQt.QtWidgets import QDialogButtonBox
+
+    from sigate.sources.store import load_user_overrides
+
+    shown = _capture_dialog(monkeypatch)
+    manager = _make_manager(qgis_app, tmp_path, gateway_type="atom")
+    manager._on_edit()
+    box = shown[0].findChild(QDialogButtonBox)
+    assert box.standardButtons() == QDialogButtonBox.StandardButton.Close
+    assert load_user_overrides(tmp_path) == []
+
+
+def test_edit_on_a_user_added_connection_still_opens_the_editable_dialog(
+    qgis_app, tmp_path, monkeypatch
+):
+    from sigate.sources.store import add_or_replace_source
+
+    add_or_replace_source(
+        tmp_path,
+        SourceConfig(
+            key="custom",
+            display_name="Custom",
+            country="X",
+            gateways=[GatewayConfig(gateway_type="atom", base_url="https://x")],
+        ),
+    )
+    shown = _capture_dialog(monkeypatch)
+    manager = _make_manager(qgis_app, tmp_path, gateway_type="atom")
+    manager.reload_connections(select_key="custom")
+    manager._on_edit()
+    assert not shown[0].read_only
+    assert not shown[0].url_edit.isReadOnly()
+    assert not shown[0].key_edit.isEnabled()  # identity stays fixed

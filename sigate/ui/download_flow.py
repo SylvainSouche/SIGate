@@ -232,6 +232,7 @@ def run_download_and_add_layers(
     )
 
 
+# @impl 0f87-6aee-df90-8919
 def group_outcomes_by_product(
     outcomes, placed_paths: List[Path]
 ) -> Dict[Optional[str], List[Path]]:

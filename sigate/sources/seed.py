@@ -617,6 +617,7 @@ BASEMAP_AT = SourceConfig(
 )
 
 
+# @impl 0f87-6aee-df91-f477
 PIEMONTE_ARPA = SourceConfig(
     key="piemonte_arpa",
     display_name="Arpa Piemonte - SIVA avalanches (Italy)",
@@ -708,7 +709,25 @@ NVE_NO = SourceConfig(
         GatewayConfig(
             gateway_type="arcgis_rest",
             base_url="https://kart.nve.no/enterprise/rest/services/Skredhendelser1/MapServer",
-            extra={"role": "public"},
+            extra={"role": "Skredhendelser (recorded events)"},
+        ),
+        # Avalanche awareness zones (aktsomhetsomraader): modelled from
+        # the terrain for the whole country, so unlike the Tirol hazard
+        # zones they cover mountain slopes. NVE's own caveat: made for
+        # land-use planning, they give no probability of an avalanche and
+        # do not cover slush avalanches. EPSG:25833. SnoskredAktsomhet:
+        # layers S3 (359,235 polygons) and S2 with and without forest
+        # effect, forest of importance, coverage map. SkredSnoSteinAkt:
+        # combined snow and rockfall awareness zones (78,929 polygons).
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kart.nve.no/enterprise/rest/services/SnoskredAktsomhet/MapServer",
+            extra={"role": "Snow avalanche awareness zones (modelled)"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kart.nve.no/enterprise/rest/services/SkredSnoSteinAkt/MapServer",
+            extra={"role": "Snow and rockfall awareness zones (modelled)"},
         ),
         GatewayConfig(
             gateway_type="wmts_wms",
@@ -1015,6 +1034,374 @@ REGIONE_PIEMONTE = SourceConfig(
 )
 
 
+TIROL_AT = SourceConfig(
+    key="tirol_at",
+    display_name="Land Tirol - open geodata (Austria)",
+    country="Austria",
+    organisation="Land Tirol",
+    gateways=[
+        # The state's open-data ArcGIS Server (no token), checked live
+        # 2026-10-07. REST: ogd_naturgefahren holds the Wildbach- und
+        # Lawinenverbauung layers (2,368 avalanche hazard-zone polygons,
+        # 3,568 avalanche catchments, 5,589 torrent zones, brown/blue/
+        # violet advisory areas) plus flood layers; ogd_sport has the
+        # Lawinenwarndienst regions (40) and weather stations (361), ski
+        # areas, lifts and 36,885 hiking paths; terrain (raster, WMS+WCS)
+        # has DEM, slope, exposure and hillshade. Layers are EPSG:31254.
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/ogd_naturgefahren/MapServer",
+            extra={
+                "role": "Naturgefahren (WLV avalanche and torrent zones, flood zones)"
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/ogd_sport/MapServer",
+            extra={"role": "Sport (avalanche regions, ski lifts, hiking paths)"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/ogd_wald/MapServer",
+            extra={"role": "Wald (forest, protective forest)"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/ogd_natur/MapServer",
+            extra={"role": "Natur (biotopes, protected areas)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.tirol.gv.at/arcgis/services/Service_Public/terrain/MapServer/WMSServer",
+            extra={
+                "role": "Terrain (WMS: DEM, slope, exposure, hillshade)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.tirol.gv.at/arcgis/services/Service_Public/orthofoto/MapServer/WMSServer",
+            extra={"role": "Orthophotos (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.tirol.gv.at/arcgis/services/Service_Public/euregio/MapServer/WMSServer",
+            extra={"role": "Euregio exposure (WMS)", "service": "wms"},
+        ),
+    ],
+)
+
+
+SALZBURG_AT = SourceConfig(
+    key="salzburg_at",
+    display_name="Land Salzburg - SAGIS (Austria)",
+    country="Austria",
+    organisation="Land Salzburg",
+    gateways=[
+        # Open ArcGIS Server at service.salzburg.gv.at. Only the two WMS
+        # below answered 2026-10-07; the slope (Hangneigung), hillshade
+        # and basemap.at-style services exist as REST map services but
+        # their WMS endpoints returned 503. No avalanche layers.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://service.salzburg.gv.at/arcgis/services/Orthofoto_Land_Salzburg/MapServer/WMSServer",
+            extra={"role": "Orthophotos (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://service.salzburg.gv.at/arcgis/services/Inspire/Gebnaturbedrisiken_Inspire_Land_Salzburg/MapServer/WMSServer",
+            extra={
+                "role": "Natural hazards: flood areas HQ30/100/300 (WMS)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+GURS_SI = SourceConfig(
+    key="gurs_si",
+    display_name="GURS - surveying authority (Slovenia)",
+    country="Slovenia",
+    organisation="GURS",
+    gateways=[
+        # eProstor open OGC services, checked live 2026-10-07: the WMS
+        # has 15 layers (orthophotos, 1:250,000 and 1:1,000,000 maps);
+        # the WFS offer 32 spatial-unit types and 74 cadastre types.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://ipi.eprostor.gov.si/wms-si-gurs-dts/ows",
+            extra={"role": "Orthophotos and topographic maps (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://ipi.eprostor.gov.si/wms-si-gurs-rpe/ows",
+            extra={"role": "Spatial units (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://ipi.eprostor.gov.si/wfs-si-gurs-rpe/ows",
+            extra={"role": "Spatial units (WFS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://ipi.eprostor.gov.si/wfs-si-gurs-kn/ows",
+            extra={"role": "Real-estate cadastre (WFS)"},
+        ),
+    ],
+)
+
+
+ARSO_SI = SourceConfig(
+    key="arso_si",
+    display_name="ARSO - environment agency (Slovenia)",
+    country="Slovenia",
+    organisation="ARSO",
+    gateways=[
+        # ARSO's ArcGIS Server: its WMS endpoints answer 400, but every
+        # cached map service publishes WMTS under .../MapServer/WMTS/
+        # 1.0.0/WMTSCapabilities.xml (one layer each). The national DEM
+        # (Slovenija_DMR_D96TM, an ImageServer) has no WMTS. No avalanche
+        # data (the avalanche cadastre is held by ZRC SAZU, no service
+        # found).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.arso.gov.si/arcgis/rest/services/DOF_D96TM_2022_2023_2024/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Orthophoto 2022-2024",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.arso.gov.si/arcgis/rest/services/DOF_D96TM_2018_2021/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Orthophoto 2018-2021",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.arso.gov.si/arcgis/rest/services/Topografske_karte_ARSO_D96TM/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Topographic maps (D96TM)",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.arso.gov.si/arcgis/rest/services/Topografske_karte_ARSO_siva_EPSG3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Topographic maps, grey (web mercator)",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.arso.gov.si/arcgis/rest/services/TOPOGRAFSKA_KARTA_Slovenija_Evropa/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Topographic map, Slovenia and Europe",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.arso.gov.si/arcgis/rest/services/Lidar_hillshade_D96TM/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "LiDAR hillshade",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.arso.gov.si/arcgis/rest/services/Narcis/Barvni_relief_Slovenije/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Colour relief",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
+    ],
+)
+
+
+LDBV_BY = SourceConfig(
+    key="ldbv_by",
+    display_name="LDBV Bayern - open geodata (Germany)",
+    country="Germany",
+    organisation="LDBV Bayern",
+    gateways=[
+        # Bavarian surveying office, geoservices.bayern.de/od/wms: open
+        # data, CC BY 4.0, no registration; WMS 1.3.0 limited to 6,000 x
+        # 6,000 pixels. Layers offered in EPSG:25832/25833/31468/4258.
+        # The dgm1/dgm5/Hoehenlinien WMS paths answered HTTP 500.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices.bayern.de/od/wms/dtk/v1/dtk25",
+            extra={"role": "Topographic map 1:25,000", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices.bayern.de/od/wms/dtk/v1/dtk50",
+            extra={"role": "Topographic map 1:50,000", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices.bayern.de/od/wms/dtk/v1/dtk100",
+            extra={"role": "Topographic map 1:100,000", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices.bayern.de/od/wms/dop/v1/dop40",
+            extra={"role": "Orthophoto 40 cm", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices.bayern.de/od/wms/dop/v1/dop20",
+            extra={"role": "Orthophoto 20 cm", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices.bayern.de/od/wms/dgm/v1/relief",
+            extra={"role": "Terrain relief", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices.bayern.de/od/wms/alkis/v1/parzellarkarte",
+            extra={"role": "Parcel map (ALKIS)", "service": "wms"},
+        ),
+    ],
+)
+
+
+LFU_BY = SourceConfig(
+    key="lfu_by",
+    display_name="LfU Bayern - natural hazards (Germany)",
+    country="Germany",
+    organisation="LfU Bayern",
+    gateways=[
+        # Bavarian environment agency (checked live 2026-10-07).
+        # Avalanche cadastre (Lawinenkataster): recorded avalanche paths
+        # ("Lawinenstriche") - monitored ones in a Lawinenkommission's
+        # area and unmonitored ones with property damage; a WMS with two
+        # layers, plus an INSPIRE Atom download service giving each as a
+        # GeoPackage zip. Not for delimiting hazard zones without expert
+        # assessment (the data owner's own caveat).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.lfu.bayern.de/gdi/wms/wasser/lawinenkataster",
+            extra={
+                "role": "Lawinenkataster (avalanche paths, WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="atom",
+            base_url="https://www.lfu.bayern.de/gdi/dls/lawinenkataster.xml",
+            extra={"role": "Lawinenkataster (avalanche paths, GeoPackage)"},
+        ),
+        # Georisiken: hazard-indication maps for rockfall, landslides and
+        # sinkholes (WMS, 12 layers) and the GEORISK object register; the
+        # Atom feed offers shapefile zips in EPSG:25832 and 4258.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.lfu.bayern.de/gdi/wms/geologie/georisiken",
+            extra={
+                "role": "Georisiken (rockfall, landslide, sinkhole hazard maps, WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="atom",
+            base_url="https://www.lfu.bayern.de/gdi/dls/georisiken.xml",
+            extra={"role": "Georisiken (shapefiles)"},
+        ),
+    ],
+)
+
+
+BOLZANO_IT = SourceConfig(
+    key="bolzano_it",
+    display_name="Provincia di Bolzano - natural hazards (Italy)",
+    country="Italy",
+    organisation="Provincia di Bolzano",
+    gateways=[
+        # South Tyrol's hazard services (Agency for Civil Protection),
+        # GeoServer, checked live 2026-10-07: 24 WMS layers and 16 WFS
+        # types. The avalanche event register (LAKA, "Catasto degli
+        # eventi valanghivi"): EventsRegister-Avalanches-Events (1,400),
+        # EventsRegister-Avalanches-Areas (1,968 polygons, with names
+        # and years) and ProtectionStructures-AvalanchesWorks (5,778);
+        # the rest covers floods, debris flows, rockfall and earthquakes.
+        # Layers in EPSG:25832.
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://geoservices2.civis.bz.it/geoserver/pczs-Hazards/ows",
+            extra={"role": "Hazards register (WFS)", "cql_filter_confirmed": "false"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices2.civis.bz.it/geoserver/pczs-Hazards/ows",
+            extra={"role": "Hazards register (WMS)", "service": "wms"},
+        ),
+    ],
+)
+
+
+ICGC_ES = SourceConfig(
+    key="icgc_es",
+    display_name="ICGC - avalanches in Catalonia (Spain)",
+    country="Spain",
+    organisation="ICGC",
+    gateways=[
+        # Catalonia's cartographic institute, which also issues the
+        # Pyrenean avalanche bulletin. WMS "nivoallaus" (checked live
+        # 2026-10-07, 12 layers): avalanche zones (photo- and field-
+        # interpreted), historical avalanches from surveys, recent
+        # avalanches from observations, observation points, controlled
+        # areas, protections (linear, point, reforestation), slope
+        # classes of possible release zones and nivoclimatic zones.
+        # Original CRS EPSG:25831. Plus the INSPIRE natural-risk-zones
+        # view service (one layer, NZ.SnowAvalanche).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoserveis.icgc.cat/geoserver/nivoallaus/wms",
+            extra={"role": "Avalanche zones, events and protections", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoserveis.ide.cat/servei/catalunya/inspire-zones-riscos-naturals/wms",
+            extra={"role": "INSPIRE avalanche risk zones", "service": "wms"},
+        ),
+    ],
+)
+
+
+SLF_CH = SourceConfig(
+    key="slf_ch",
+    display_name="SLF - avalanche terrain maps (Switzerland)",
+    country="Switzerland",
+    organisation="SLF",
+    gateways=[
+        # The WSL Institute for Snow and Avalanche Research's public tile
+        # service (the one White Risk and map.geo.admin.ch embed), WMTS,
+        # EPSG:2056 and 3857, extent Switzerland. Checked live
+        # 2026-10-07: four layers - ch.slf.terrainclassification-hybr
+        # (Classified Avalanche Terrain, CAT: potential release and
+        # runout areas), ch.slf.terrainclassification-hom (Avalanche
+        # Terrain Hazard, ATH: release, runout and consequences),
+        # ch.slf.permafrost-pgim (permafrost and ground-ice map) and
+        # ch.slf.whiterisk-pistes (ski pistes, from OSM). Static terrain
+        # only, not the current avalanche situation; the capabilities
+        # state no licence, so terms of use were not checked.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://map.slf.ch/public/mapcache/wmts",
+            extra={"role": "public"},
+        ),
+    ],
+)
+
+
 def all_seed_sources():
     """Every bundled default source config. A function rather than a
     module-level list, so future seed data can be assembled conditionally
@@ -1033,4 +1420,13 @@ def all_seed_sources():
         NVE_NO,
         VDA_IT,
         REGIONE_PIEMONTE,
+        TIROL_AT,
+        SALZBURG_AT,
+        GURS_SI,
+        ARSO_SI,
+        LDBV_BY,
+        LFU_BY,
+        BOLZANO_IT,
+        ICGC_ES,
+        SLF_CH,
     ]

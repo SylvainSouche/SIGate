@@ -287,6 +287,7 @@ def _wms_pick_format(formats: List[str]) -> List[str]:
     return ordered + [f for f in formats if f not in ordered]
 
 
+# @impl 0f87-6aee-df90-5652
 def wms_get_capabilities(base_url: str, fetch=None) -> List[WmtsLayerInfo]:
     """Fetches and parses a WMS GetCapabilities response (1.3.0 or 1.1.1
     - namespace-agnostic): every layer that has a <Name> and so can be

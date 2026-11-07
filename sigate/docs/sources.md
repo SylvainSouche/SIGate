@@ -22,9 +22,18 @@ Sources that were researched but are *not* bundled live in [`candidate_sources.m
 | Arpa Piemonte SIVA (`piemonte_arpa`) | Italy | ArcGIS REST, WMS | ArcGIS REST, WM(T)S | None | Working (live-checked 2026-10-06) |
 | INRAE avalanches (`inrae_avalanches`) | France | WFS | WFS | None | Working; CLPA stand-in (live-checked 2026-10-06) |
 | Friuli Venezia Giulia (`fvg_it`) | Italy | WFS, WMS | WFS, WM(T)S | None | Working (live-checked 2026-10-06) |
-| NVE Skredhendelser (`nve_no`) | Norway | ArcGIS REST, WMS | ArcGIS REST, WM(T)S | None | Working (live-checked 2026-10-06) |
+| NVE Skredhendelser (`nve_no`) | Norway | ArcGIS REST ×3, WMS | ArcGIS REST, WM(T)S | None | Working (live-checked 2026-10-06) |
 | Valle d'Aosta SCT (`vda_it`) | Italy | WMS ×13 | WM(T)S | None | Working (live-checked 2026-10-06) |
 | Regione Piemonte base cartography (`regione_piemonte`) | Italy | WMTS ×8, WFS ×11, WMS ×11 | WM(T)S, WFS | None | Working (live-checked 2026-10-06) |
+| Land Tirol (`tirol_at`) | Austria | ArcGIS REST ×4, WMS ×3 | ArcGIS REST, WM(T)S | None | Working (live-checked 2026-10-07) |
+| Land Salzburg (`salzburg_at`) | Austria | WMS ×2 | WM(T)S | None | Working; other Salzburg WMS returned 503 |
+| GURS (`gurs_si`) | Slovenia | WMS ×2, WFS ×2 | WM(T)S, WFS | None | Working (live-checked 2026-10-07) |
+| ARSO (`arso_si`) | Slovenia | WMTS ×7 | WM(T)S | None | Working (live-checked 2026-10-07) |
+| LDBV Bayern (`ldbv_by`) | Germany | WMS ×7 | WM(T)S | None | Working (live-checked 2026-10-07) |
+| LfU Bayern (`lfu_by`) | Germany | WMS ×2, Atom ×2 | WM(T)S, Bulk Download | None | Working (live-checked 2026-10-07) |
+| Provincia di Bolzano (`bolzano_it`) | Italy | WFS, WMS | WFS, WM(T)S | None | Working (live-checked 2026-10-07) |
+| ICGC avalanches (`icgc_es`) | Spain | WMS ×2 | WM(T)S | None | Working (live-checked 2026-10-07) |
+| SLF terrain maps (`slf_ch`) | Switzerland | WMTS | WM(T)S | None | Working (live-checked 2026-10-07); terms of use not stated |
 
 The four tabs each accept certain gateway types: **ArcGIS REST** takes ArcGIS REST MapServer/FeatureServer services; **Bulk Download** takes Atom, STAC and the Geonorge catalog; **WFS** takes WFS; **WM(T)S** takes WMTS and plain WMS (a connection marked `service=wms` is read as WMS; an unmarked one tries WMTS first and falls back to WMS). Export as GeoTIFF is WMTS-only.
 
@@ -205,6 +214,10 @@ INRAE's own GeoServer: the CLPA (avalanche location map) and the EPA avalanche e
 - Service: `https://kart.nve.no/enterprise/rest/services/Skredhendelser1/MapServer` · no auth
 - 10 layers, EPSG:25833: Skredtype, release and run-out points and areas (`Skredhendelse_Utlosnings*`, `Skredhendelse_Utlops*`), fatalities, consequences (transport, forest/agriculture, buildings) and snow avalanches. Layer 9 holds 26,218 records. Page size capped at 2,000.
 - **WMS** (WM(T)S tab): `https://kart.nve.no/enterprise/services/Skredhendelser1/MapServer/WMSServer` · 10 layers. There is no WFS.
+- **Avalanche awareness zones** (ArcGIS REST tab): modelled from the terrain for the whole country, so - unlike Tirol's hazard zones - they cover mountain slopes. NVE's caveat: made for land-use planning, they give no probability of an avalanche and do not cover slush avalanches. EPSG:25833.
+  - Snow avalanche awareness zones (modelled): `https://kart.nve.no/enterprise/rest/services/SnoskredAktsomhet/MapServer`
+  - Snow and rockfall awareness zones (modelled): `https://kart.nve.no/enterprise/rest/services/SkredSnoSteinAkt/MapServer`
+  - `SnoskredAktsomhet` has six layers: S3 awareness zones (359,235 polygons), S2 without and with forest effect (369,620 and 289,317), forest of importance for avalanches (1,303,740) and a coverage map. `SkredSnoSteinAkt` combines snow and rockfall zones (78,929 polygons). Also on that server, not seeded: `SkredSnoForsvaret` (release areas 111,720, runout areas 104,308) and `Skredfaresoner3` (hazard zones with return periods).
 
 ## Italy — Valle d'Aosta, SCT (`vda_it`)
 
@@ -229,9 +242,6 @@ Not seeded, same server: the remaining projects (`AttivitaAgricole`, `FEASR`, `I
 
 - **WMS only.** WFS, WMTS and OGC API Features answer on every project but list no feature types, tile layers or collections; WCS answers (the DTM project; coverages not checked).
 - **Downloads** (84 of the catalogue's 123 entries) sit behind a single-sign-on login and cannot be fetched by the plugin.
-
-### Known but not yet usable
-- Catalonia (ICGC) avalanche data: WMS-only, endpoint not seeded.
 
 ## Italy — Regione Piemonte, base cartography (`regione_piemonte`)
 
@@ -276,6 +286,114 @@ MapServer. Capabilities declare WFS 1.0 but 2.0.0 requests work. **CQL filters a
 - BDTRE Toponymy (WMS): `https://geoservices.csi.it/ms/wms/bdtre/rp-01/bdtrewms/bdtre_topo`
 - BDTRE Vegetation (WMS): `https://geoservices.csi.it/ms/wms/bdtre/rp-01/bdtrewms/bdtre_veg`
 - BDTRE Roads and paths (WMS): `https://geoservices.csi.it/ms/wms/bdtre/rp-01/bdtrewms/bdtre_viab`
+
+## Austria — Land Tirol (`tirol_at`)
+
+The state's open-data ArcGIS Server, `gis.tirol.gv.at/arcgis`, no token. Layers are in EPSG:31254 (MGI / Austria GK West).
+
+### ArcGIS REST — ArcGIS REST tab
+- Naturgefahren (WLV avalanche and torrent zones, flood zones): `https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/ogd_naturgefahren/MapServer`
+- Sport (avalanche regions, ski lifts, hiking paths): `https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/ogd_sport/MapServer`
+- Wald (forest, protective forest): `https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/ogd_wald/MapServer`
+- Natur (biotopes, protected areas): `https://gis.tirol.gv.at/arcgis/rest/services/Service_Public/ogd_natur/MapServer`
+- **Naturgefahren** holds the Wildbach- und Lawinenverbauung (WLV) layers: *Gefahrenzone Lawine* (2,368 polygons), *Einzugsgebiete Lawine* (3,568), *Gefahrenzone Wildbach* (5,589), the brown, blue and violet advisory areas, plus water-authority flood layers (HQ30/100/300, hazard zones).
+- **What the WLV layers cover - and don't.** *Gefahrenzone Lawine* is the legal hazard-zone plan (Gefahrenzonenplan) for settlements and infrastructure: its 2,368 polygons add up to only about **59 km²**, about 0.5% of Tirol's roughly 12,650 km², and sit in the valleys. It does **not** describe avalanche terrain in the mountains. *Einzugsgebiete Lawine* (3,568 catchment areas, about 1,280 km², roughly 10% of Tirol) reaches higher but only around places that have zones. The *GZW Planungsbereich* layer (1,441 polygons, about 12,650 km², i.e. the whole state) is the planning-area coverage, not hazard. For ski touring and mountain terrain use the slope, exposure and winter-sports slope rasters (`terrain` WMS), the Lawinenwarndienst regions and the avalanche bulletin instead. (Areas measured 2026-10-07 by summing the loaded polygons.)
+- **Sport** holds the Lawinenwarndienst: *LWD-Lawinenregionen* (40) and *LWD-Wetterstationen* (361), ski-area boundaries (103), lifts (896), toboggan runs, 36,885 hiking paths (*Bergwege Tirol*) and a winter-sports slope raster.
+
+### WMS — WM(T)S tab
+- Terrain (WMS: DEM, slope, exposure, hillshade): `https://gis.tirol.gv.at/arcgis/services/Service_Public/terrain/MapServer/WMSServer`
+- Orthophotos (WMS): `https://gis.tirol.gv.at/arcgis/services/Service_Public/orthofoto/MapServer/WMSServer`
+- Euregio exposure (WMS): `https://gis.tirol.gv.at/arcgis/services/Service_Public/euregio/MapServer/WMSServer`
+- `terrain` has 43 WMS layers: 5 m and 50 cm terrain and surface models, slope (degrees and percent, plus a winter-sports variant), exposure and hillshades. The same service offers WCS. The raster layers can only be drawn, not queried, in SIGate.
+
+## Austria — Land Salzburg (`salzburg_at`)
+
+### WMS — WM(T)S tab
+- Orthophotos (WMS): `https://service.salzburg.gv.at/arcgis/services/Orthofoto_Land_Salzburg/MapServer/WMSServer`
+- Natural hazards: flood areas HQ30/100/300 (WMS): `https://service.salzburg.gv.at/arcgis/services/Inspire/Gebnaturbedrisiken_Inspire_Land_Salzburg/MapServer/WMSServer`
+- The slope (`Hangneigung_Land_Salzburg`) and hillshade services exist on `service.salzburg.gv.at/arcgis/rest/services` but their WMS endpoints answered 503, so they are not seeded. No avalanche layers.
+
+## Slovenia — GURS (`gurs_si`)
+
+The Surveying and Mapping Authority's eProstor services, open.
+
+### WMS — WM(T)S tab
+- Orthophotos and topographic maps (WMS): `https://ipi.eprostor.gov.si/wms-si-gurs-dts/ows`
+- Spatial units (WMS): `https://ipi.eprostor.gov.si/wms-si-gurs-rpe/ows`
+- The first has 15 layers: orthophotos and the 1:250,000 and 1:1,000,000 maps; layers come in EPSG:4326, 3794, 3912 and 3857.
+
+### WFS — WFS tab
+- Spatial units (WFS): `https://ipi.eprostor.gov.si/wfs-si-gurs-rpe/ows`
+- Real-estate cadastre (WFS): `https://ipi.eprostor.gov.si/wfs-si-gurs-kn/ows`
+- 32 spatial-unit types (settlements, municipalities, regions...) and 74 cadastre types.
+
+## Slovenia — ARSO (`arso_si`)
+
+The environment agency's ArcGIS Server, open. Its WMS endpoints answer 400; the cached map services publish WMTS instead, one layer per document.
+
+### WMTS — WM(T)S tab
+- Orthophoto 2022-2024: `https://gis.arso.gov.si/arcgis/rest/services/DOF_D96TM_2022_2023_2024/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Orthophoto 2018-2021: `https://gis.arso.gov.si/arcgis/rest/services/DOF_D96TM_2018_2021/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Topographic maps (D96TM): `https://gis.arso.gov.si/arcgis/rest/services/Topografske_karte_ARSO_D96TM/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Topographic maps, grey (web mercator): `https://gis.arso.gov.si/arcgis/rest/services/Topografske_karte_ARSO_siva_EPSG3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Topographic map, Slovenia and Europe: `https://gis.arso.gov.si/arcgis/rest/services/TOPOGRAFSKA_KARTA_Slovenija_Evropa/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- LiDAR hillshade: `https://gis.arso.gov.si/arcgis/rest/services/Lidar_hillshade_D96TM/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Colour relief: `https://gis.arso.gov.si/arcgis/rest/services/Narcis/Barvni_relief_Slovenije/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- The national DEM (`Slovenija_DMR_D96TM`, an ImageServer) has no WMTS and is not reachable from SIGate. There is no avalanche data here: the avalanche cadastre (about 1,250 avalanches) is kept by ZRC SAZU and the water-management company, and no web service was found.
+
+## Germany — LDBV Bayern (`ldbv_by`)
+
+The Bavarian surveying office's open WMS, `geoservices.bayern.de/od/wms`: CC BY 4.0, no registration, requests limited to 6,000 × 6,000 pixels. Layers are offered in EPSG:25832, 25833, 31468 and 4258.
+
+### WMS — WM(T)S tab
+- Topographic map 1:25,000: `https://geoservices.bayern.de/od/wms/dtk/v1/dtk25`
+- Topographic map 1:50,000: `https://geoservices.bayern.de/od/wms/dtk/v1/dtk50`
+- Topographic map 1:100,000: `https://geoservices.bayern.de/od/wms/dtk/v1/dtk100`
+- Orthophoto 40 cm: `https://geoservices.bayern.de/od/wms/dop/v1/dop40`
+- Orthophoto 20 cm: `https://geoservices.bayern.de/od/wms/dop/v1/dop20`
+- Terrain relief: `https://geoservices.bayern.de/od/wms/dgm/v1/relief`
+- Parcel map (ALKIS): `https://geoservices.bayern.de/od/wms/alkis/v1/parzellarkarte`
+- The `dgm1`, `dgm5` and contour-line WMS paths answered HTTP 500 and are not seeded.
+
+## Germany — LfU Bayern, natural hazards (`lfu_by`)
+
+The Bavarian environment agency. No authentication.
+
+### WMS — WM(T)S tab
+- Lawinenkataster (avalanche paths, WMS): `https://www.lfu.bayern.de/gdi/wms/wasser/lawinenkataster` — two layers, `ueberwachte_lawinenstriche` (paths in a Lawinenkommission's area) and `nicht_ueberwachte_lawinenstriche` (unmonitored paths with property damage). Layers in EPSG:4326, 4258, 31467. The data owner's caveat: avalanche paths away from endangered objects are generally not recorded, and the cadastre must not be used to delimit hazard zones without expert assessment.
+- Georisiken (rockfall, landslide, sinkhole hazard maps, WMS): `https://www.lfu.bayern.de/gdi/wms/geologie/georisiken` — 12 layers: hazard-indication maps (`ghk_*`: sinkholes, subsidence, shallow slope failures, slide susceptibility, deep slides, rockfall with and without forest damping) and the GEORISK object register (deposit areas, release areas, point objects).
+
+### Atom — Bulk Download tab
+- Lawinenkataster (avalanche paths, GeoPackage): `https://www.lfu.bayern.de/gdi/dls/lawinenkataster.xml` — two datasets, each one GeoPackage zip.
+- Georisiken (shapefiles): `https://www.lfu.bayern.de/gdi/dls/georisiken.xml` — two datasets (GEORISK objects, hazard-indication maps), each as shapefile zips in EPSG:25832 and 4258.
+- These are plain INSPIRE download-service feeds: no paging, and each dataset is a second-level feed.
+
+## Italy — Provincia di Bolzano / South Tyrol (`bolzano_it`)
+
+The province's civil-protection hazard services (GeoServer, no authentication, layers in EPSG:25832).
+
+### WFS and WMS — WFS tab, WM(T)S tab
+- Hazards register (WFS): `https://geoservices2.civis.bz.it/geoserver/pczs-Hazards/ows`
+- Hazards register (WMS): `https://geoservices2.civis.bz.it/geoserver/pczs-Hazards/ows`
+- The avalanche event register (LAKA, *Catasto degli eventi valanghivi*): `EventsRegister-Avalanches-Events` (1,400 features), `EventsRegister-Avalanches-Areas` (1,968 polygons with names and years) and `ProtectionStructures-AvalanchesWorks` (5,778). 16 WFS types and 24 WMS layers in all, also covering floods, debris flows, rockfall and earthquakes.
+
+## Spain — ICGC, avalanches in Catalonia (`icgc_es`)
+
+The Cartographic and Geological Institute of Catalonia, which also issues the Pyrenean avalanche bulletin.
+
+### WMS — WM(T)S tab
+- Avalanche zones, events and protections: `https://geoserveis.icgc.cat/geoserver/nivoallaus/wms`
+- INSPIRE avalanche risk zones: `https://geoserveis.ide.cat/servei/catalunya/inspire-zones-riscos-naturals/wms`
+- `nivoallaus` has 12 layers: avalanche zones (photo- and field-interpreted), historical avalanches from surveys, recent avalanches from observations, observation points, controlled areas, linear, point and reforestation protections, slope classes of possible release zones, and nivoclimatic zones. Original CRS EPSG:25831. The INSPIRE service has one layer, `NZ.SnowAvalanche`.
+
+## Switzerland — SLF avalanche terrain maps (`slf_ch`)
+
+The WSL Institute for Snow and Avalanche Research's public tile service, the one that White Risk and map.geo.admin.ch use.
+
+### WMTS — WM(T)S tab
+- `https://map.slf.ch/public/mapcache/wmts`
+- Four layers, EPSG:2056 and 3857, Switzerland only: `ch.slf.terrainclassification-hybr` (Classified Avalanche Terrain, CAT: potential release and runout areas), `ch.slf.terrainclassification-hom` (Avalanche Terrain Hazard, ATH: release, runout and consequences), `ch.slf.permafrost-pgim` (permafrost and ground-ice map) and `ch.slf.whiterisk-pistes` (ski pistes from OSM).
+- The maps describe static terrain, not the current avalanche situation, and assume small to large (not very large) avalanches; they disregard narrow ridges, dense forest and slopes over 50°. The capabilities state **no licence**: the terms of use have not been checked.
 
 ---
 

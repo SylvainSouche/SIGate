@@ -99,3 +99,7 @@ GPLv2-or-later option alongside BSD-3-Clause) is the fallback.
 ## A note on `metadata.txt`
 
 `author`/`email`/`homepage`/`tracker`/`repository` are filled in only as far as this project currently has real values for them — `homepage`/`tracker`/`repository` are still empty pending an actual hosted repository to point at. Fill these in before submitting to the official QGIS plugin repository; until then, the plugin works fine installed locally without them.
+
+## Requirements and decisions
+
+What the plugin must do, and the decisions behind it, are kept as a model in [`project-model/`](project-model/index.md) (the `discovery-driven-dev` method) rather than only in conversation: requirements, decisions, use cases, constraints, observations, open proposals, and the code that realises each requirement (`@impl <id>` markers in the source). Do not edit it by hand: use the skill's `model.py`, then run `model.py check --strict` and `check_impl.py --src sigate --ext .py,.txt`. [`sigate/docs/spec.md`](sigate/docs/spec.md) describes the architecture; `sigate/docs/dev_workflow.md` is the change history.

@@ -1,0 +1,554 @@
+{
+  "ai-check-vaud": {
+    "active": true,
+    "id": "0f87-6aee-df66-52c0",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-envidat-datasets": {
+    "active": true,
+    "id": "0f87-6aee-df66-40ac",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-fes-filter": {
+    "active": true,
+    "id": "0f87-6aee-df66-88dc",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-lang-placeholder": {
+    "active": true,
+    "id": "0f87-6aee-df66-3e81",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-more-avalanche-seeds": {
+    "active": true,
+    "id": "0f87-6aee-df66-f9eb",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-no-geometry-in-grid": {
+    "active": true,
+    "id": "0f87-6aee-df66-7777",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "asm-slf-wmts-usable": {
+    "active": true,
+    "id": "0f87-6aee-df65-8874",
+    "status": "assumed",
+    "type": "asm"
+  },
+  "cand-services-api": {
+    "active": true,
+    "id": "0f87-6aee-df66-c334",
+    "status": "open",
+    "type": "cand"
+  },
+  "cand-virtual-point-cloud": {
+    "active": true,
+    "id": "0f87-6aee-df66-88fe",
+    "status": "open",
+    "type": "cand"
+  },
+  "con-arcgis-sql-param": {
+    "active": true,
+    "id": "0f87-6aee-df65-5b61",
+    "status": "recorded",
+    "type": "con"
+  },
+  "con-qt6-enums": {
+    "active": true,
+    "id": "0f87-6aee-df65-7583",
+    "status": "recorded",
+    "type": "con"
+  },
+  "con-wfs-provider-expression": {
+    "active": true,
+    "id": "0f87-6aee-df65-882b",
+    "status": "recorded",
+    "type": "con"
+  },
+  "dec-arcgis-tab": {
+    "active": true,
+    "id": "0f87-6aee-df1a-e726",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-baseline": {
+    "active": true,
+    "id": "0f87-6aee-df1a-8f89",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-clpa-via-wfs": {
+    "active": true,
+    "id": "0f87-6aee-df1b-c9e5",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-defer-gpkg": {
+    "active": true,
+    "id": "0f87-6aee-df1b-8d9a",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-defer-org-module": {
+    "active": true,
+    "id": "0f87-6aee-df1b-5380",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-layer-groups": {
+    "active": true,
+    "id": "0f87-6aee-df1a-bae2",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-links-by-value": {
+    "active": true,
+    "id": "0f87-6aee-df1b-efa7",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-one-protocol-per-tab": {
+    "active": true,
+    "id": "0f87-6aee-df1a-89e6",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-pickers": {
+    "active": true,
+    "id": "0f87-6aee-df1b-9c01",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-qgis-range": {
+    "active": true,
+    "id": "0f87-6aee-df1b-03c0",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-readonly-builtin": {
+    "active": true,
+    "id": "0f87-6aee-df1b-63dd",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-seed-hazard-sources": {
+    "active": true,
+    "id": "0f87-6aee-df1b-4fea",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-source-centric": {
+    "active": true,
+    "id": "0f87-6aee-df1a-cf35",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-sources-doc": {
+    "active": true,
+    "id": "0f87-6aee-df1b-0f9d",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-spatial-filter-on-add": {
+    "active": true,
+    "id": "0f87-6aee-df1b-f704",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-spec-refresh": {
+    "active": true,
+    "id": "0f87-6aee-dfc2-afd7",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-wms-in-wmts-tab": {
+    "active": true,
+    "id": "0f87-6aee-df1a-8a96",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "impl-arcgis-tab": {
+    "active": true,
+    "id": "0f87-6aee-df90-dfa4",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-atom-unpaged": {
+    "active": true,
+    "id": "0f87-6aee-df91-d364",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-compat": {
+    "active": true,
+    "id": "0f87-6aee-df91-b671",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-country-canonical": {
+    "active": true,
+    "id": "0f87-6aee-df90-566c",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-csv-large-geometry": {
+    "active": true,
+    "id": "0f87-6aee-df91-32bd",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-hazard-sources": {
+    "active": true,
+    "id": "0f87-6aee-df91-f477",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-layer-groups": {
+    "active": true,
+    "id": "0f87-6aee-df91-ceba",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-one-protocol-per-tab": {
+    "active": true,
+    "id": "0f87-6aee-df91-8ba6",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-org-derive": {
+    "active": true,
+    "id": "0f87-6aee-df91-35fe",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-products-separate": {
+    "active": true,
+    "id": "0f87-6aee-df90-8919",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-readonly-builtin": {
+    "active": true,
+    "id": "0f87-6aee-df91-16eb",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-selected-gateway": {
+    "active": true,
+    "id": "0f87-6aee-df91-2187",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-sources-doc": {
+    "active": true,
+    "id": "0f87-6aee-df91-722f",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-wfs-crs": {
+    "active": true,
+    "id": "0f87-6aee-df90-393e",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-wmts-wms": {
+    "active": true,
+    "id": "0f87-6aee-df90-5652",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "nreq-no-clpa-wms": {
+    "active": true,
+    "id": "0f87-6aee-df47-8821",
+    "status": "confirmed",
+    "type": "nreq"
+  },
+  "nreq-no-thematic-ui": {
+    "active": true,
+    "id": "0f87-6aee-df47-91ae",
+    "status": "confirmed",
+    "type": "nreq"
+  },
+  "obs-austria-wlv-missing": {
+    "active": true,
+    "id": "0f87-6aee-df65-1db7",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-bdtre-hit-cap": {
+    "active": true,
+    "id": "0f87-6aee-df65-5c32",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-eaws-not-data": {
+    "active": true,
+    "id": "0f87-6aee-df65-bdea",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-geodienste-languages": {
+    "active": true,
+    "id": "0f87-6aee-df65-0cdd",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-gui-untested": {
+    "active": true,
+    "id": "0f87-6aee-df65-a607",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-ign-lidar-guidance": {
+    "active": true,
+    "id": "0f87-6aee-df65-f0c9",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-mapserver-ignores-cql": {
+    "active": true,
+    "id": "0f87-6aee-df65-e653",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-multigw-edit-lossy": {
+    "active": true,
+    "id": "0f87-6aee-df66-fc12",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-stale-spec": {
+    "active": true,
+    "id": "0f87-6aee-df65-aa39",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-swiss-registers": {
+    "active": true,
+    "id": "0f87-6aee-df65-6096",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-tirol-wlv-settlement": {
+    "active": true,
+    "id": "0f87-6aee-df65-05ef",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "req-arcgis-tab": {
+    "active": true,
+    "id": "0f87-6aee-df46-78e0",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-atom-unpaged": {
+    "active": true,
+    "id": "0f87-6aee-df47-e6cc",
+    "status": "proposed",
+    "type": "req"
+  },
+  "req-bulk": {
+    "active": true,
+    "id": "0f87-6aee-df46-1811",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-compat": {
+    "active": true,
+    "id": "0f87-6aee-df47-7066",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-conn-pickers": {
+    "active": true,
+    "id": "0f87-6aee-df46-45bb",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-country-canonical": {
+    "active": true,
+    "id": "0f87-6aee-df46-1f68",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-csv-large-geometry": {
+    "active": true,
+    "id": "0f87-6aee-df47-fad5",
+    "status": "proposed",
+    "type": "req"
+  },
+  "req-four-tabs": {
+    "active": true,
+    "id": "0f87-6aee-df45-fbcc",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-gpkg": {
+    "active": true,
+    "id": "0f87-6aee-df47-7572",
+    "status": "deferred",
+    "type": "req"
+  },
+  "req-hazard-sources": {
+    "active": true,
+    "id": "0f87-6aee-df46-f6fc",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-layer-groups": {
+    "active": true,
+    "id": "0f87-6aee-df47-1e97",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-one-protocol-per-tab": {
+    "active": true,
+    "id": "0f87-6aee-df45-c449",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-org-derive": {
+    "active": true,
+    "id": "0f87-6aee-df46-518a",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-org-module": {
+    "active": true,
+    "id": "0f87-6aee-df47-4353",
+    "status": "deferred",
+    "type": "req"
+  },
+  "req-products-separate": {
+    "active": true,
+    "id": "0f87-6aee-df46-944c",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-readonly-builtin": {
+    "active": true,
+    "id": "0f87-6aee-df46-a4db",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-selected-gateway": {
+    "active": true,
+    "id": "0f87-6aee-df47-56c9",
+    "status": "proposed",
+    "type": "req"
+  },
+  "req-source-browse": {
+    "active": true,
+    "id": "0f87-6aee-df45-06dd",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-sources-doc": {
+    "active": true,
+    "id": "0f87-6aee-df47-c52c",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-wfs-crs": {
+    "active": true,
+    "id": "0f87-6aee-df45-0f82",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-wfs-links": {
+    "active": true,
+    "id": "0f87-6aee-df45-0ca3",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-wfs-tab": {
+    "active": true,
+    "id": "0f87-6aee-df45-a0d9",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-wmts-wms": {
+    "active": true,
+    "id": "0f87-6aee-df45-0daf",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "t-tc10c": {
+    "active": true,
+    "id": "0f87-6aee-df65-10ed",
+    "status": "proposed",
+    "type": "test"
+  },
+  "t-tc10d": {
+    "active": true,
+    "id": "0f87-6aee-df65-a066",
+    "status": "proposed",
+    "type": "test"
+  },
+  "t-tc10e": {
+    "active": true,
+    "id": "0f87-6aee-df65-4c81",
+    "status": "proposed",
+    "type": "test"
+  },
+  "t-tc10f": {
+    "active": true,
+    "id": "0f87-6aee-df65-aa04",
+    "status": "proposed",
+    "type": "test"
+  },
+  "t-tc11b": {
+    "active": true,
+    "id": "0f87-6aee-df65-a260",
+    "status": "proposed",
+    "type": "test"
+  },
+  "t-tc3": {
+    "active": true,
+    "id": "0f87-6aee-df65-c10b",
+    "status": "proposed",
+    "type": "test"
+  },
+  "uc-clpa-region": {
+    "active": true,
+    "id": "0f87-6aee-df64-07fc",
+    "status": "proposed",
+    "type": "uc"
+  },
+  "uc-find-by-country-org": {
+    "active": true,
+    "id": "0f87-6aee-df64-e863",
+    "status": "proposed",
+    "type": "uc"
+  },
+  "uc-lidar-tiles": {
+    "active": true,
+    "id": "0f87-6aee-df64-5ed2",
+    "status": "proposed",
+    "type": "uc"
+  },
+  "uc-piemonte-avalanches": {
+    "active": true,
+    "id": "0f87-6aee-df64-32aa",
+    "status": "proposed",
+    "type": "uc"
+  },
+  "uc-terrain-overlay": {
+    "active": true,
+    "id": "0f87-6aee-df65-31fa",
+    "status": "proposed",
+    "type": "uc"
+  },
+  "uc-wms-layer": {
+    "active": true,
+    "id": "0f87-6aee-df64-393a",
+    "status": "proposed",
+    "type": "uc"
+  }
+}

@@ -106,16 +106,34 @@ class ConnectionEditDialog(QDialog):
     """New/Edit dialog for a single-gateway-type SourceConfig."""
 
     def __init__(
-        self, gateway_type: str, existing: Optional[SourceConfig] = None, parent=None
+        self,
+        gateway_type: str,
+        existing: Optional[SourceConfig] = None,
+        parent=None,
+        read_only: bool = False,
+        gateway: Optional[GatewayConfig] = None,
     ) -> None:
+        """`read_only` shows a built-in connection: every field can be
+        selected and copied but not changed, and there is nothing to
+        accept. `gateway` is the specific gateway instance to show - a
+        source can hold many of one type, and the first of that type is
+        not necessarily the one selected in the combo."""
         super().__init__(parent)
         self.gateway_type = gateway_type
-        self.setWindowTitle(
-            self.tr("Edit connection") if existing else self.tr("New connection")
-        )
+        self.read_only = read_only
+        self._shown_gateway = gateway
+        if read_only:
+            title = self.tr("Built-in connection (read only)")
+        else:
+            title = (
+                self.tr("Edit connection") if existing else self.tr("New connection")
+            )
+        self.setWindowTitle(title)
         self._build_ui()
         if existing:
             self._load_existing(existing)
+        if read_only:
+            self._make_read_only()
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
@@ -152,29 +170,61 @@ class ConnectionEditDialog(QDialog):
         self.extra_edit = QPlainTextEdit(self)
         layout.addWidget(self.extra_edit)
 
-        button_box = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
-            self,
-        )
+        if self.read_only:
+            buttons = QDialogButtonBox.StandardButton.Close
+        else:
+            buttons = (
+                QDialogButtonBox.StandardButton.Ok
+                | QDialogButtonBox.StandardButton.Cancel
+            )
+        button_box = QDialogButtonBox(buttons, self)
         button_box.accepted.connect(self._on_accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
     def _load_existing(self, source: SourceConfig) -> None:
         self.key_edit.setText(source.key)
-        self.key_edit.setEnabled(
-            False
-        )  # identity field - not editable once a connection exists
+        # Identity field - not editable once a connection exists. (Read
+        # only mode keeps it enabled so it can still be selected and
+        # copied.)
+        self.key_edit.setEnabled(self.read_only)
         self.name_edit.setText(source.display_name)
         self.country_edit.setText(source.country)
         self.organisation_edit.setText(source.organisation)
-        gateway = source.gateway(self.gateway_type)
+        gateway = self._shown_gateway or source.gateway(self.gateway_type)
         if gateway:
             self.url_edit.setText(gateway.base_url)
             self.auth_combo.setCurrentText(gateway.auth.kind)
             self.auth_header_edit.setText(gateway.auth.header_name or "")
             self.auth_value_edit.setText(gateway.auth.value or "")
             self.extra_edit.setPlainText(_format_extra_text(gateway.extra))
+
+    # @impl 0f87-6aee-df91-16eb
+    def _make_read_only(self) -> None:
+        """Fields stay enabled so their text can be selected and copied;
+        only editing is switched off. The secret value stays masked."""
+        for edit in (
+            self.key_edit,
+            self.name_edit,
+            self.country_edit,
+            self.organisation_edit,
+            self.url_edit,
+            self.auth_header_edit,
+            self.auth_value_edit,
+        ):
+            edit.setReadOnly(True)
+        self.extra_edit.setReadOnly(True)
+        self.auth_combo.setEnabled(False)
+        self.organisation_edit.setPlaceholderText("")
+        note = QLabel(
+            self.tr(
+                "Built-in connections can't be changed. Select and copy any "
+                "field, or use New... to add your own connection."
+            ),
+            self,
+        )
+        note.setWordWrap(True)
+        self.layout().insertWidget(0, note)
 
     def validation_error(self) -> Optional[str]:
         if not self.key_edit.text().strip():
@@ -535,6 +585,7 @@ class ConnectionManager(QWidget):
         current = self.combo.currentData()
         return current[0] if current else None
 
+    # @impl 0f87-6aee-df91-2187
     def current_gateway(self) -> Optional[GatewayConfig]:
         """The specific gateway instance backing the selected combo
         entry - not source.gateway(self.gateway_type), which would
@@ -583,13 +634,17 @@ class ConnectionManager(QWidget):
         if current is None:
             return
         if not self._is_user_added(current.key):
-            QMessageBox.information(
-                self,
-                self.tr("Built-in connection"),
-                self.tr(
-                    "This is a built-in connection and can't be edited directly. Use New to add your own instead."
-                ),
+            current_gw = self.current_gateway()
+            gateway_type = (
+                current_gw.gateway_type if current_gw else self.gateway_types[0]
             )
+            ConnectionEditDialog(
+                gateway_type,
+                existing=current,
+                parent=self,
+                read_only=True,
+                gateway=current_gw,
+            ).exec()
             return
         # The actually-selected entry's own type, not a single fixed
         # self.gateway_type (removed - a tab can now allow more than

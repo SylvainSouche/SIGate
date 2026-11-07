@@ -18,6 +18,7 @@ class SigatePlugin:
 
     def initGui(self):
         registry = QgsGui.sourceSelectProviderRegistry()
+        # @impl 0f87-6aee-df91-8ba6
         for provider in (
             WmtsWmsSourceSelectProvider(),
             BulkListingSourceSelectProvider(),

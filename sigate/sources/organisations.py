@@ -46,6 +46,7 @@ def organisation_key(name: str) -> str:
     return (name or "").strip().casefold()
 
 
+# @impl 0f87-6aee-df91-35fe
 def entry_name(source: SourceConfig) -> str:
     """The source's display name without its organisation prefix and
     without the trailing "(country)": "Regione Piemonte - base

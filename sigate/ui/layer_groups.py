@@ -34,6 +34,7 @@ from qgis.core import QgsLayerTree, QgsProject
 _scope: List[str] = []
 
 
+# @impl 0f87-6aee-df91-ceba
 @contextmanager
 def group_scope(*names: Optional[str]):
     """Appends `names` (blank ones skipped) to the current group path for

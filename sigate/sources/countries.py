@@ -92,6 +92,7 @@ def _build_index() -> Dict[str, str]:
 _INDEX = _build_index()
 
 
+# @impl 0f87-6aee-df90-566c
 def canonical_country(text: Optional[str]) -> str:
     """The English country name for a code or a name; the trimmed input
     unchanged when it isn't recognised; "" for nothing."""

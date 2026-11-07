@@ -499,12 +499,12 @@ def test_bulk_tab_lists_atom_stac_and_geonorge_catalog_connections_in_one_combo(
     # geonorge_catalog gateway must both appear alongside France and
     # swisstopo - four distinct sources in the same combo now, not just
     # "swisstopo has more collections".
-    assert source_keys_seen == {
+    assert {
         "ign_fr",
         "swisstopo_ch",
         "geodienste_ch",
         "geonorge_no",
-    }
+    } <= source_keys_seen
 
 
 def test_selecting_a_stac_connection_shows_items_as_directories(qgis_app):

@@ -294,10 +294,27 @@ def _check_for_exception_report(raw_bytes):
         raise WfsServerException(message)
 
 
+# @impl 0f87-6aee-df91-32bd
+def _lift_csv_field_limit():
+    """Python's csv module rejects any field over 128 KB. A WFS CSV
+    carries each geometry as one WKT field, and a detailed polygon (a
+    Slovenian municipality, a glacier) easily exceeds that - the parse
+    then failed and the query silently fell back to the slower GML path.
+    Raises the limit as far as the platform's C long allows."""
+    limit = 2**31 - 1
+    while True:
+        try:
+            csv.field_size_limit(limit)
+            return
+        except OverflowError:
+            limit //= 2
+
+
 def wfs_parse_csv(raw_text):
     """Parses a CSV/TSV WFS response. Sniffs the delimiter rather than
     assuming comma or tab, since a server's CSV output format can vary in
     what it actually sends. Returns (fieldnames, [dict, ...])."""
+    _lift_csv_field_limit()
     sample = raw_text[:4096]
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters=",\t;")

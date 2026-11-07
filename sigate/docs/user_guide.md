@@ -8,7 +8,7 @@ All four tabs share the same **Connection** row at the top, matching the same Ne
 
 - The dropdown switches between whichever connections are configured for that tab's kind of source.
 - **New…** adds your own connection (a base URL, optional authentication, and any other details a specific source needs).
-- **Edit…** modifies a connection you've added yourself. Built-in connections (like IGN's) can't be edited this way — Edit is disabled for those; add your own with **New…** instead if you need something different.
+- **Edit…** modifies a connection you've added yourself. On a built-in connection (like IGN's) it opens the same dialog **read only**: you can select and copy the key, URL, settings and the rest (the secret value stays masked) but not change them, and the only button is Close. To get a variant, copy what you need into **New…**.
 - **Delete** removes a connection you've added — again, only available for your own, not built-in ones.
 - **Load…** / **Save…** import or export a single connection as a `.json` file, for backing one up or sharing it with someone else.
 

@@ -81,6 +81,7 @@ def build_afs_uri(
     return uri.uri(False)
 
 
+# @impl 0f87-6aee-df90-dfa4
 class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
     def __init__(
         self,

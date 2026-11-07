@@ -678,6 +678,7 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             else "geom"
         )
 
+    # @impl 0f87-6aee-df90-393e
     def _get_canvas_extent_wkt(self, qgis_axis_order: bool = False) -> str:
         """Builds a real WKT polygon from the current QGIS map canvas
         extent, reprojected into the currently selected feature type's

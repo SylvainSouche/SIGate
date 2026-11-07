@@ -251,6 +251,7 @@ def fetch_page(base_url, page=1, limit=PAGE_LIMIT, extra_params=None, fetch=None
     return entries, feed_title, info
 
 
+# @impl 0f87-6aee-df91-d364
 def fetch_all_pages(
     base_url, extra_params=None, force=False, progress=None, fetch=None
 ):
@@ -277,9 +278,17 @@ def fetch_all_pages(
                 break
             all_entries.extend(more)
             page += 1
+    elif len(entries) < PAGE_LIMIT:
+        # No page-info attributes and a short first page: it is the whole
+        # listing. A plain INSPIRE download-service feed is not paged at
+        # all and ignores the page parameter, so asking again would just
+        # return the same entries (the loop below never ended on one).
+        pass
     else:
         # No page-info attributes present: keep going until a page comes
-        # back empty, as a fallback.
+        # back empty - or repeats entries already seen, which means the
+        # server ignores the page parameter.
+        seen_ids = {e.id for e in all_entries}
         while True:
             if progress:
                 progress(page, None)
@@ -287,9 +296,10 @@ def fetch_all_pages(
             more, _, _ = fetch_page(
                 base_url, page, PAGE_LIMIT, extra_params, fetch=fetch
             )
-            if not more:
+            if not more or all(e.id in seen_ids for e in more):
                 break
             all_entries.extend(more)
+            seen_ids.update(e.id for e in more)
             page += 1
             if page > 200000:  # sanity cap
                 break

@@ -1105,3 +1105,42 @@ def test_geonorge_catalog_fetch_all_pages_at_theme_level_delegates_correctly_bel
 def test_geonorge_catalog_capabilities_declares_file_index_no_query():
     assert geonorge_catalog.CAPABILITIES.is_file_index is True
     assert geonorge_catalog.CAPABILITIES.supports_query is False
+
+
+def test_fetch_all_pages_stops_on_an_unpaged_feed_that_ignores_the_page_parameter():
+    """An INSPIRE download-service feed has no page attributes and returns
+    the same entries whatever page is asked for; the walk used to go on
+    until its 200,000-page cap."""
+    from sigate.gateways import atom
+
+    feed = b"""<feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
+    <entry><id>one</id><title>One</title></entry></feed>"""
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return feed
+
+    entries, total = atom.fetch_all_pages("https://x.test/feed.xml", fetch=fetch)
+    assert [e.id for e in entries] == ["one"]
+    assert len(calls) == 1
+
+
+def test_fetch_all_pages_stops_when_a_later_page_only_repeats_entries(monkeypatch):
+    """A full first page and no page attributes, then a server that
+    repeats itself: the walk must end rather than loop."""
+    from sigate.gateways import atom
+
+    monkeypatch.setattr(atom, "THROTTLE_SECONDS", 0)
+    monkeypatch.setattr(atom, "PAGE_LIMIT", 2)
+    feed = b"""<feed xmlns="http://www.w3.org/2005/Atom"><title>t</title>
+    <entry><id>a</id></entry><entry><id>b</id></entry></feed>"""
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return feed
+
+    entries, _ = atom.fetch_all_pages("https://x.test/feed.xml", fetch=fetch)
+    assert [e.id for e in entries] == ["a", "b"]
+    assert len(calls) == 2
