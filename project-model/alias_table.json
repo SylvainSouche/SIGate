@@ -1,7 +1,19 @@
 {
+  "ai-catalog-in-plugin": {
+    "active": true,
+    "id": "0f87-6aef-16b7-6b7a",
+    "status": "proposed",
+    "type": "ai"
+  },
   "ai-check-vaud": {
     "active": true,
     "id": "0f87-6aee-df66-52c0",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-download-metadata-pdfs": {
+    "active": true,
+    "id": "0f87-6aef-16b7-cf72",
     "status": "proposed",
     "type": "ai"
   },
@@ -33,6 +45,18 @@
     "active": true,
     "id": "0f87-6aee-df66-7777",
     "status": "proposed",
+    "type": "ai"
+  },
+  "ai-seed-catalog-siblings": {
+    "active": true,
+    "id": "0f87-6aef-16b7-f274",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-seed-qms-candidates": {
+    "active": true,
+    "id": "0f87-6aee-e470-5f6a",
+    "status": "accepted",
     "type": "ai"
   },
   "asm-slf-wmts-usable": {
@@ -143,6 +167,18 @@
     "status": "recorded",
     "type": "dec"
   },
+  "dec-seed-qms-candidates": {
+    "active": true,
+    "id": "0f87-6aee-ec77-39f3",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-service-catalog": {
+    "active": true,
+    "id": "0f87-6aef-0ac0-5d5f",
+    "status": "recorded",
+    "type": "dec"
+  },
   "dec-source-centric": {
     "active": true,
     "id": "0f87-6aee-df1a-cf35",
@@ -245,6 +281,12 @@
     "status": "asserted",
     "type": "impl"
   },
+  "impl-service-catalog": {
+    "active": true,
+    "id": "0f87-6aef-0ac0-b546",
+    "status": "asserted",
+    "type": "impl"
+  },
   "impl-sources-doc": {
     "active": true,
     "id": "0f87-6aee-df91-722f",
@@ -287,6 +329,18 @@
     "status": "recorded",
     "type": "obs"
   },
+  "obs-catalog-findings": {
+    "active": false,
+    "id": "0f87-6aef-16b7-4662",
+    "status": "superseded",
+    "type": "obs"
+  },
+  "obs-catalog-findings-v2": {
+    "active": true,
+    "id": "0f87-6aef-16d0-b366",
+    "status": "recorded",
+    "type": "obs"
+  },
   "obs-eaws-not-data": {
     "active": true,
     "id": "0f87-6aee-df65-bdea",
@@ -305,6 +359,12 @@
     "status": "recorded",
     "type": "obs"
   },
+  "obs-health-check-2026-11": {
+    "active": true,
+    "id": "0f87-6aee-ec77-cafc",
+    "status": "recorded",
+    "type": "obs"
+  },
   "obs-ign-lidar-guidance": {
     "active": true,
     "id": "0f87-6aee-df65-f0c9",
@@ -320,6 +380,24 @@
   "obs-multigw-edit-lossy": {
     "active": true,
     "id": "0f87-6aee-df66-fc12",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-network-blocks-gurs": {
+    "active": true,
+    "id": "0f87-6aee-e470-2733",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-qms-survey": {
+    "active": true,
+    "id": "0f87-6aee-e470-c199",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-retired-hosts": {
+    "active": true,
+    "id": "0f87-6aee-ec77-9028",
     "status": "recorded",
     "type": "obs"
   },
@@ -441,6 +519,12 @@
     "active": true,
     "id": "0f87-6aee-df47-56c9",
     "status": "proposed",
+    "type": "req"
+  },
+  "req-service-catalog": {
+    "active": true,
+    "id": "0f87-6aef-0ac0-6dd7",
+    "status": "confirmed",
     "type": "req"
   },
   "req-source-browse": {
