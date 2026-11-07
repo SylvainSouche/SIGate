@@ -17,6 +17,7 @@ from typing import Dict, Optional
 _COUNTRIES = [
     ("AD", "AND", "Andorra"),
     ("AL", "ALB", "Albania", "Shqipëria"),
+    ("AR", "ARG", "Argentina"),
     ("AT", "AUT", "Austria", "Österreich"),
     ("AU", "AUS", "Australia"),
     ("BA", "BIH", "Bosnia and Herzegovina", "Bosnia-Herzegovina"),
@@ -32,6 +33,7 @@ _COUNTRIES = [
     ("CZ", "CZE", "Czechia", "Czech Republic", "Česko", "Česká republika"),
     ("DE", "DEU", "Germany", "Deutschland", "Allemagne"),
     ("DK", "DNK", "Denmark", "Danmark"),
+    ("EC", "ECU", "Ecuador"),
     ("EE", "EST", "Estonia", "Eesti"),
     ("ES", "ESP", "Spain", "España", "Espagne"),
     ("FI", "FIN", "Finland", "Suomi"),
@@ -58,6 +60,7 @@ _COUNTRIES = [
     ("NL", "NLD", "Netherlands", "Nederland", "The Netherlands", "Holland"),
     ("NO", "NOR", "Norway", "Norge", "Noreg", "Norvège"),
     ("NZ", "NZL", "New Zealand"),
+    ("PE", "PER", "Peru", "Perú"),
     ("PL", "POL", "Poland", "Polska"),
     ("PT", "PRT", "Portugal"),
     ("RO", "ROU", "Romania", "România"),

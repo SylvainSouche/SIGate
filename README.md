@@ -103,3 +103,7 @@ GPLv2-or-later option alongside BSD-3-Clause) is the fallback.
 ## Requirements and decisions
 
 What the plugin must do, and the decisions behind it, are kept as a model in [`project-model/`](project-model/index.md) (the `discovery-driven-dev` method) rather than only in conversation: requirements, decisions, use cases, constraints, observations, open proposals, and the code that realises each requirement (`@impl <id>` markers in the source). Do not edit it by hand: use the skill's `model.py`, then run `model.py check --strict` and `check_impl.py --src sigate --ext .py,.txt`. [`sigate/docs/spec.md`](sigate/docs/spec.md) describes the architecture; `sigate/docs/dev_workflow.md` is the change history.
+
+## Service catalog
+
+[`catalog/`](catalog/README.md) holds a local SQLite database of the services each seeded entity offers and the **layer names** they serve (never data), built by `catalog/build_catalog.py`: it reads every seeded service, probes the entity's other service types and entry points, lists ArcGIS directories, finds CSW catalogues and catalogues documents. [`catalog/CATALOG_REPORT.md`](catalog/CATALOG_REPORT.md) summarises the last build. It is a research aid and is not part of the installed plugin.

@@ -1144,3 +1144,35 @@ def test_fetch_all_pages_stops_when_a_later_page_only_repeats_entries(monkeypatc
     entries, _ = atom.fetch_all_pages("https://x.test/feed.xml", fetch=fetch)
     assert [e.id for e in entries] == ["a", "b"]
     assert len(calls) == 2
+
+
+def test_http_get_percent_encodes_non_ascii_characters_in_the_url(monkeypatch):
+    """Chile's energy service lives at .../Visor_IDE_Energia (with an
+    accented i) and urllib raised UnicodeEncodeError before sending."""
+    from sigate.gateways import atom
+
+    seen = []
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b"ok"
+
+    def fake_urlopen(req, timeout=None, context=None):
+        seen.append(req.full_url)
+        return _Resp()
+
+    monkeypatch.setattr(atom, "urlopen", fake_urlopen)
+    url = "https://x.test/server/services/Visor_IDE_Energía/MapServer/WMSServer?a=1&b=%C3%A9"
+    assert atom.http_get(url) == b"ok"
+    assert seen == [
+        "https://x.test/server/services/Visor_IDE_Energ%C3%ADa/MapServer/WMSServer?a=1&b=%C3%A9"
+    ]
+    seen.clear()
+    atom.http_get("https://x.test/plain?SERVICE=WMS&REQUEST=GetCapabilities")
+    assert seen == ["https://x.test/plain?SERVICE=WMS&REQUEST=GetCapabilities"]

@@ -734,6 +734,15 @@ NVE_NO = SourceConfig(
             base_url="https://kart.nve.no/enterprise/services/Skredhendelser1/MapServer/WMSServer",
             extra={"role": "WMS (drawn map)", "service": "wms"},
         ),
+        # Release areas (111,720 polygons) and runout areas (104,308) modelled for the
+        # Norwegian Defence; same terrain-based approach and caveats as the awareness zones.
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kart.nve.no/enterprise/rest/services/SkredSnoForsvaret/MapServer",
+            extra={
+                "role": "Snow avalanche release and runout areas (Defence, modelled)"
+            },
+        ),
     ],
 )
 
@@ -1269,6 +1278,17 @@ LDBV_BY = SourceConfig(
             base_url="https://geoservices.bayern.de/od/wms/alkis/v1/parzellarkarte",
             extra={"role": "Parcel map (ALKIS)", "service": "wms"},
         ),
+        # WMTS of the same open Geobasisdaten (6 layers: web map, grey web map, aerial,
+        # colour-infrared aerial, topographic maps, labels), checked live 2026-11-07.
+        # The survey's own capture gave no working URL for it; this one answers.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices.bayern.de/od/wmts/geobasis/v1/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Geobasisdaten WMTS (web map, aerial, topographic)",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
     ],
 )
 
@@ -1343,13 +1363,37 @@ BOLZANO_IT = SourceConfig(
             base_url="https://geoservices2.civis.bz.it/geoserver/pczs-Hazards/ows",
             extra={"role": "Hazards register (WMS)", "service": "wms"},
         ),
+        # The province's other GeoServer instances (checked live 2026-11-07): Geoservices 1
+        # holds administrative units, territorial plans (landscape plan), hydrology and
+        # more; Geoservices 3 holds territorial plans, addresses and roads. The province
+        # publishes most layers as CC0 (per the OSM wiki 'Geoservices Import Alto Adige').
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices1.civis.bz.it/geoserver/ows",
+            extra={"role": "Geoservices 1 (WMS, 277 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://geoservices1.civis.bz.it/geoserver/ows",
+            extra={"role": "Geoservices 1 (WFS, 208 types)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservices3.civis.bz.it/geoserver/ows",
+            extra={"role": "Geoservices 3 (WMS, 143 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://geoservices3.civis.bz.it/geoserver/ows",
+            extra={"role": "Geoservices 3 (WFS, 126 types)"},
+        ),
     ],
 )
 
 
 ICGC_ES = SourceConfig(
     key="icgc_es",
-    display_name="ICGC - avalanches in Catalonia (Spain)",
+    display_name="ICGC - Catalonia (Spain)",
     country="Spain",
     organisation="ICGC",
     gateways=[
@@ -1371,6 +1415,31 @@ ICGC_ES = SourceConfig(
             gateway_type="wmts_wms",
             base_url="https://geoserveis.ide.cat/servei/catalunya/inspire-zones-riscos-naturals/wms",
             extra={"role": "INSPIRE avalanche risk zones", "service": "wms"},
+        ),
+        # Base, orthophoto, topography and summit services (checked live 2026-11-07).
+        # ICGC terms: http://www.icgc.cat/condicions (copyright, per the capabilities).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wms",
+            extra={"role": "Base map (12 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms",
+            extra={
+                "role": "Territorial orthophoto series (126 layers)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoserveis.icgc.cat/servei/catalunya/topografia-territorial/wms",
+            extra={"role": "Territorial topography (34 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoserveis.icgc.cat/serveis/catalunya/icc_100cims/wms",
+            extra={"role": "100 emblematic summits", "service": "wms"},
         ),
     ],
 )
@@ -1397,6 +1466,836 @@ SLF_CH = SourceConfig(
             gateway_type="wmts_wms",
             base_url="https://map.slf.ch/public/mapcache/wmts",
             extra={"role": "public"},
+        ),
+    ],
+)
+
+
+IGN_ES = SourceConfig(
+    key="ign_es",
+    display_name="IGN España - national maps (Spain)",
+    country="Spain",
+    organisation="IGN España",
+    gateways=[
+        # Spain's national mapping institute (IGN / CNIG, IDEE infrastructure). All answered
+        # live on 2026-11-07. The national terms are mostly CC BY 4.0 (the IGN licence
+        # document is linked from the survey; not read here).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.ign.es/wmts/pnoa-ma",
+            extra={"role": "PNOA orthophoto, most recent (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.ign.es/wmts/ign-base",
+            extra={"role": "IGN-Base street map (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.ign.es/wmts/mapa-raster",
+            extra={"role": "Raster topographic map MTN (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://servicios.idee.es/wmts/mdt",
+            extra={"role": "Elevation model MDT (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://servicios.idee.es/wms-inspire/mdt",
+            extra={
+                "role": "Elevation model MDT: spot heights, contours, grid (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.ign.es/wms-inspire/pnoa-ma",
+            extra={"role": "PNOA orthophoto (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.ign.es/wms-inspire/unidades-administrativas",
+            extra={"role": "Administrative units (WMS)", "service": "wms"},
+        ),
+    ],
+)
+
+
+ITACYL_ES = SourceConfig(
+    key="itacyl_es",
+    display_name="ITACyL - Castilla y León (Spain)",
+    country="Spain",
+    organisation="ITACyL",
+    gateways=[
+        # Castilla y León's agricultural institute orthophoto WMS (Picos de Europa side).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://orto.wms.itacyl.es/WMS",
+            extra={"role": "Orthophotos by year (43 layers)", "service": "wms"},
+        ),
+    ],
+)
+
+
+EUSKADI_ES = SourceConfig(
+    key="euskadi_es",
+    display_name="geoEuskadi - Basque Country (Spain)",
+    country="Spain",
+    organisation="geoEuskadi",
+    gateways=[
+        # Basque government cartography WMS; includes derived terrain layers (CART_DERIV_*:
+        # slopes, aspects, shading). Checked live 2026-11-07.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.geo.euskadi.eus/WMS_KARTOGRAFIA",
+            extra={
+                "role": "Cartography incl. derived slope, aspect and hillshade (117 layers)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+NAVARRA_ES = SourceConfig(
+    key="navarra_es",
+    display_name="IDENA - Navarra (Spain)",
+    country="Spain",
+    organisation="IDENA Navarra",
+    gateways=[
+        # Navarra's IDE WMS; very large (about 1,300 layers, a slow capabilities answer).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://idena.navarra.es/ogc/wms",
+            extra={
+                "role": "Navarra spatial data infrastructure (about 1,300 layers)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+OAPN_ES = SourceConfig(
+    key="oapn_es",
+    display_name="OAPN - national parks (Spain)",
+    country="Spain",
+    organisation="OAPN",
+    gateways=[
+        # Spain's national parks agency (Picos de Europa among them). Served over plain http:
+        # the https address fails certificate verification. CC BY-SA 3.0 ES per its
+        # capabilities.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="http://sigred.oapn.es/geoserverOAPN/LimitesParquesNacionalesZPP/ows",
+            extra={
+                "role": "National park limits and peripheral protection zones",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+WIEN_AT = SourceConfig(
+    key="wien_at",
+    display_name="Stadt Wien - open data (Austria)",
+    country="Austria",
+    organisation="Stadt Wien",
+    gateways=[
+        # Vienna's OGD geoserver (checked live 2026-11-07); urban data, not alpine.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://data.wien.gv.at/daten/geo",
+            extra={"role": "City of Vienna open data (375 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://data.wien.gv.at/daten/geo",
+            extra={"role": "City of Vienna open data (377 feature types)"},
+        ),
+    ],
+)
+
+
+VORARLBERG_AT = SourceConfig(
+    key="vorarlberg_at",
+    display_name="Land Vorarlberg - VoGIS (Austria)",
+    country="Austria",
+    organisation="Land Vorarlberg",
+    gateways=[
+        # Vorarlberg's geoinformation system. Only the aerial-photo map answers with layers;
+        # the INSPIRE map file and two terrain map files tried returned none.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://vogis.cnv.at/mapserver/mapserv?map=i_luftbilder_r_wms.map",
+            extra={"role": "Aerial photographs by year (36 layers)", "service": "wms"},
+        ),
+    ],
+)
+
+
+TRENTINO_IT = SourceConfig(
+    key="trentino_it",
+    display_name="Provincia di Trento - SIAT (Italy)",
+    country="Italy",
+    organisation="Provincia di Trento",
+    gateways=[
+        # Trentino's geoportal GeoServer, workspace 'stem' (checked live 2026-11-07).
+        # The layer names suggest LiDAR-derived surface and terrain models per area;
+        # this is only one workspace of the provincial portal.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://siat.provincia.tn.it/geoserver/stem/ows",
+            extra={"role": "SIAT 'stem' workspace (WMS, 101 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://siat.provincia.tn.it/geoserver/stem/ows",
+            extra={"role": "SIAT 'stem' workspace (WFS, 68 types)"},
+        ),
+    ],
+)
+
+
+LOMBARDIA_IT = SourceConfig(
+    key="lombardia_it",
+    display_name="Regione Lombardia - orthophoto (Italy)",
+    country="Italy",
+    organisation="Regione Lombardia",
+    gateways=[
+        # One orthophoto image service; the regional geoportal's other services were not
+        # found at a stable address.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.cartografia.servizirl.it/arcgis5/services/BaseMap/Ortofoto2021/ImageServer/WMSServer",
+            extra={"role": "Orthophoto 2021", "service": "wms"},
+        ),
+    ],
+)
+
+
+VALAIS_CH = SourceConfig(
+    key="valais_ch",
+    display_name="Canton du Valais - avalanches (Switzerland)",
+    country="Switzerland",
+    organisation="Canton du Valais",
+    gateways=[
+        # Valais natural-hazard services. The FeatureServer has the avalanche map (2,696
+        # polygons) and the register of avalanches (4,727 events) on public ArcGIS Online.
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://services1.arcgis.com/rMlsWo8szOzlrpCq/ArcGIS/rest/services/DANAT_avalanche/FeatureServer",
+            extra={"role": "Avalanche map and recorded avalanches (REST)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://sit.vs.ch/arcgis/services/DANAT/MapServer/WMSServer",
+            extra={"role": "Natural hazards DANAT (WMS, 11 layers)", "service": "wms"},
+        ),
+    ],
+)
+
+
+URI_CH = SourceConfig(
+    key="uri_ch",
+    display_name="Kanton Uri - geoportal (Switzerland)",
+    country="Switzerland",
+    organisation="Kanton Uri",
+    gateways=[
+        # Uri's whole geoportal, including the Lawinenkataster (forst:lawinenkarte).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geo.ur.ch/wms",
+            extra={"role": "Canton geoportal (WMS, 614 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://geo.ur.ch/wfs",
+            extra={"role": "Canton geoportal (WFS, 467 types)"},
+        ),
+    ],
+)
+
+
+KARTVERKET_NO = SourceConfig(
+    key="kartverket_no",
+    display_name="Kartverket - topography (Norway)",
+    country="Norway",
+    organisation="Kartverket",
+    gateways=[
+        # Norway's mapping authority (checked live 2026-11-07).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://wms.geonorge.no/skwms1/wms.topo",
+            extra={"role": "Topographic maps (WMS, 227 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://cache.kartverket.no/v1/service",
+            extra={"role": "Topographic and sea charts (WMTS, 4 layers)"},
+        ),
+    ],
+)
+
+
+LMI_IS = SourceConfig(
+    key="lmi_is",
+    display_name="Landmælingar Íslands - Iceland (Iceland)",
+    country="Iceland",
+    organisation="Landmælingar Íslands",
+    gateways=[
+        # National Land Survey of Iceland (checked live 2026-11-07). The WMS capabilities
+        # name the service ArcticSDI_IS; the mapcache one includes IslandsDEM slope in
+        # percent. Terms: the capabilities say 'no' and point to
+        # https://www.natt.is/en/resources/open-data (not read).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.lmi.is/geoserver/ows",
+            extra={"role": "Iceland geodata (WMS, 550 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.lmi.is/geoserver/gwc/service/wmts",
+            extra={"role": "Iceland tile layers (WMTS, 51 layers)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.lmi.is/mapcache/web-mercator",
+            extra={
+                "role": "Web-mercator cache incl. DEM slope (WMS, 28 layers)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+LECHNER_HU = SourceConfig(
+    key="lechner_hu",
+    display_name="Lechner Knowledge Centre - INSPIRE (Hungary)",
+    country="Hungary",
+    organisation="Lechner Knowledge Centre",
+    gateways=[
+        # Three open INSPIRE view services. The centre also sells services under contract
+        # (general terms ASZF, 2024); only these INSPIRE endpoints were found open.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire.lechnerkozpont.hu/geoserver/BU/ows",
+            extra={"role": "Buildings", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire.lechnerkozpont.hu/geoserver/LU.NGMHU/ows",
+            extra={"role": "Land use 2023", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire.lechnerkozpont.hu/geoserver/OI.2007/ows",
+            extra={"role": "Orthophoto 2007", "service": "wms"},
+        ),
+    ],
+)
+
+
+IGM_EC = SourceConfig(
+    key="igm_ec",
+    display_name="IGM Ecuador - base maps and DTM (Ecuador)",
+    country="Ecuador",
+    organisation="IGM Ecuador",
+    gateways=[
+        # Ecuador's military geographic institute (checked live 2026-11-07).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.geoportaligm.gob.ec/25k/ows",
+            extra={"role": "Base cartography 1:25,000 (147 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.geoportaligm.gob.ec/dtm/ows",
+            extra={"role": "Elevation model and shading (3 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://www.geoportaligm.gob.ec/nacional/ows",
+            extra={
+                "role": "National base cartography 1:1,000,000 (74 layers)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+IGN_AR = SourceConfig(
+    key="ign_ar",
+    display_name="IGN Argentina - WMS (Argentina)",
+    country="Argentina",
+    organisation="IGN Argentina",
+    gateways=[
+        # Answered on 2026-11-07 after an earlier timeout from the same machine. The
+        # capabilities state free reuse, including redistribution.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://wms.ign.gob.ar/geoserver/ows",
+            extra={
+                "role": "Instituto Geográfico Nacional (192 layers)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+IIAP_PE = SourceConfig(
+    key="iiap_pe",
+    display_name="IIAP - scientific publications (Peru)",
+    country="Peru",
+    organisation="IIAP",
+    gateways=[
+        # One thematic layer of the Peruvian Amazon research institute.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoservicios.iiap.gob.pe/geoserver/publicaciones_cientificas/ows",
+            extra={"role": "Scientific publications (1 layer)", "service": "wms"},
+        ),
+    ],
+)
+
+
+IDECHILE_CL = SourceConfig(
+    key="idechile_cl",
+    display_name="IDE Chile - geoportal (Chile)",
+    country="Chile",
+    organisation="IDE Chile",
+    gateways=[
+        # Fourteen thematic WMS of the national spatial data infrastructure, one workspace
+        # each and mostly a single layer (checked live 2026-11-07). The CSW catalogue at
+        # https://geoportal.cl/csw is not used here.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Capitales/ows",
+            extra={"role": "Capitals", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Centros_SERNAM/ows",
+            extra={"role": "SERNAM centres", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Cuarteles_Carabineros/ows",
+            extra={"role": "Carabineros barracks", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Humedales/ows",
+            extra={"role": "Wetlands", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Infraestructura_Aerea/ows",
+            extra={"role": "Air infrastructure", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Infraestructura_Deportiva/ows",
+            extra={"role": "Sports infrastructure", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Jardines_Infantiles_Fundacion_Integra/ows",
+            extra={"role": "Integra kindergartens", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Jardines_Infantiles_JUNJI/ows",
+            extra={"role": "JUNJI kindergartens", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Plan_Cuadrante/ows",
+            extra={"role": "Plan Cuadrante (policing quadrants)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Programas_de_Adopcion/ows",
+            extra={"role": "Adoption programmes", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Programas_de_Justicia_Juvenil/ows",
+            extra={"role": "Juvenile justice programmes", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Restriccion_Prohibicion_Acuiferos/ows",
+            extra={"role": "Aquifer restrictions and prohibitions", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Sendero_Chile/ows",
+            extra={"role": "Sendero de Chile (national trail)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geoportal.cl/geoserver/Zonificacion_Borde_Costero/ows",
+            extra={"role": "Coastal zoning (26 layers)", "service": "wms"},
+        ),
+    ],
+)
+
+
+ENERGIA_CL = SourceConfig(
+    key="energia_cl",
+    display_name="Ministerio de Energía - Chile (Chile)",
+    country="Chile",
+    organisation="Ministerio de Energía",
+    gateways=[
+        # The URL contains an accented character; SIGate percent-encodes it since 0.0.84.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://ide-energia.minenergia.cl/server/services/IDE_Energia/Visor_IDE_Energía/MapServer/WMSServer",
+            extra={
+                "role": "Energy infrastructure viewer (31 layers)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+AGKK_BG = SourceConfig(
+    key="agkk_bg",
+    display_name="AGKK - cadastre agency (Bulgaria)",
+    country="Bulgaria",
+    organisation="AGKK",
+    gateways=[
+        # Bulgaria's Geodesy, Cartography and Cadastre Agency; the capabilities state that
+        # no conditions apply.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire.cadastre.bg/arcgis/rest/services/Administrative_Unit/MapServer/exts/InspireView/service",
+            extra={"role": "INSPIRE administrative units (4 layers)", "service": "wms"},
+        ),
+    ],
+)
+
+
+ZBGIS_SK = SourceConfig(
+    key="zbgis_sk",
+    display_name="ÚGKK SR - ZBGIS (Slovakia)",
+    country="Slovakia",
+    organisation="ÚGKK SR",
+    gateways=[
+        # The Slovak geodesy and cartography office's ZBGIS web services. All answered live on
+        # 2026-11-07 although the survey's sandbox timed out on them. Licence CC BY 4.0 per
+        # the office's services page (https://www.skgeodesy.sk/geoportal-en/services).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_wms_featureinfo/service.svc/get",
+            extra={"role": "Base map (150 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wms/service.svc/get",
+            extra={"role": "Orthophoto (3 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get",
+            extra={"role": "Elevation model (3 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_vyskopis_wms_featureinfo/service.svc/get",
+            extra={"role": "Relief and elevation (7 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_povrch_wms_featureinfo/service.svc/get",
+            extra={"role": "Surface (7 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_vegetacia_wms_featureinfo/service.svc/get",
+            extra={"role": "Vegetation (15 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_vodstvo_wms_featureinfo/service.svc/get",
+            extra={"role": "Hydrography (19 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_antropogenne_prvky_wms_featureinfo/service.svc/get",
+            extra={"role": "Man-made features (56 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_administrativne_hranice_wms_featureinfo/service.svc/get",
+            extra={
+                "role": "Administrative boundaries (5 layers) (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_geograficke_nazvoslovie_wms/service.svc/get",
+            extra={"role": "Geographical names (6 layers) (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_referencny_geodeticky_bod_wms_featureinfo/service.svc/get",
+            extra={
+                "role": "Geodetic reference points (20 layers) (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_letecko_navigacne_informacie_wms_featureinfo/service.svc/get",
+            extra={
+                "role": "Aeronautical information (2 layers) (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_wmts_sjtsk/service.svc/get",
+            extra={"role": "Base map in S-JTSK (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wmts_sjtsk/service.svc/get",
+            extra={"role": "Orthophoto in S-JTSK (WMTS)"},
+        ),
+    ],
+)
+
+
+CUZK_CZ = SourceConfig(
+    key="cuzk_cz",
+    display_name="ČÚZK - Czech land survey (Czechia)",
+    country="Czechia",
+    organisation="ČÚZK",
+    gateways=[
+        # Czech national land survey (checked live 2026-11-07). The ZTM and ZABAGED map
+        # services tried returned HTTP 400 and are not seeded.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://ags.cuzk.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer",
+            extra={"role": "Orthophoto (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://ags.cuzk.cz/arcgis1/rest/services/ORTOFOTO/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Orthophoto (WMTS)",
+                "capabilities_url_is_already_static": "true",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://ags.cuzk.cz/arcgis2/services/dmr5g/ImageServer/WMSServer",
+            extra={
+                "role": "Elevation model DMR 5G with hillshade and aspect (WMS, 9 layers)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+GUGIK_PL = SourceConfig(
+    key="gugik_pl",
+    display_name="GUGiK - Polish geoportal (Poland)",
+    country="Poland",
+    organisation="GUGiK",
+    gateways=[
+        # The national geoportal (checked live 2026-11-07). The orthophoto WMS path and the
+        # TOPO WMS tried returned 404 and 401 and are not seeded.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution",
+            extra={"role": "Orthophoto (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief",
+            extra={
+                "role": "Shaded relief from the terrain model (WMS)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+KTIMATOLOGIO_GR = SourceConfig(
+    key="ktimatologio_gr",
+    display_name="Ktimatologio - Hellenic Cadastre (Greece)",
+    country="Greece",
+    organisation="Ktimatologio",
+    gateways=[
+        # The Greek cadastre's open WMS, one BASEMAP layer (checked live 2026-11-07).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.ktimanet.gr/wms/wmsopen/wmsserver.aspx",
+            extra={"role": "Open base map (WMS)", "service": "wms"},
+        ),
+    ],
+)
+
+
+EXEA_BG = SourceConfig(
+    key="exea_bg",
+    display_name="ExEA - Environment Executive Agency (Bulgaria)",
+    country="Bulgaria",
+    organisation="ExEA",
+    gateways=[
+        # Answers over https; the survey recorded the http address, which resets the
+        # connection.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire.eea.government.bg/geoserver/inspire/ows",
+            extra={"role": "INSPIRE environment layers (39 layers)", "service": "wms"},
+        ),
+    ],
+)
+
+
+CRAIG_FR = SourceConfig(
+    key="craig_fr",
+    display_name="CRAIG - Auvergne-Rhône-Alpes (France)",
+    country="France",
+    organisation="CRAIG",
+    gateways=[
+        # The Alpine regional geographic-information centre. Found through the metadata
+        # records of the geOrchestra catalogue and checked live 2026-11-07. The survey only
+        # recorded the portal (ids.craig.fr), whose /geoserver/ows address is a 404.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://tiles.craig.fr/mnt/service",
+            extra={
+                "role": "Elevation: relief, hillshade, colour, slope (WMS, 10 layers)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://tiles.craig.fr/adresse/ows",
+            extra={
+                "role": "Addresses and named places (WMS, 3 layers)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://tiles.craig.fr/pci/service",
+            extra={"role": "Cadastral plan (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://ids.craig.fr/wxs/public/wms",
+            extra={"role": "Open regional data (WMS, 154 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://ids.craig.fr/wxs/public/wfs",
+            extra={"role": "Open regional data (WFS, 147 types)"},
+        ),
+    ],
+)
+
+
+ARAGON_ES = SourceConfig(
+    key="aragon_es",
+    display_name="IDEAragón - Aragón (Spain)",
+    country="Spain",
+    organisation="IDEAragón",
+    gateways=[
+        # Aragón (central Pyrenees) infrastructure of spatial data; the addresses come from
+        # the service's own WMS page https://idearagon.aragon.es/en/wms.jsp (checked live
+        # 2026-11-07). The ArcGIS-style address guessed by the survey notes is a 404.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://idearagon.aragon.es/AragonFoto",
+            extra={
+                "role": "Aerial and satellite imagery (WMS, 4 layers)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://idearagon.aragon.es/AragonReferencia",
+            extra={"role": "Reference cartography (WMS, 3 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://idearagon.aragon.es/SIUa_WMS",
+            extra={"role": "Land planning (WMS, 25 layers)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://idearagon.aragon.es/Visor2D",
+            extra={"role": "Viewer layers (WMS, about 700 layers)", "service": "wms"},
+        ),
+    ],
+)
+
+
+STMK_AT = SourceConfig(
+    key="stmk_at",
+    display_name="Land Steiermark - open data (Austria)",
+    country="Austria",
+    organisation="Land Steiermark",
+    gateways=[
+        # One open-government layer, CC BY 4.0 per the state's own page; the state also
+        # offers it as WMTS. No general index of Styrian services was found.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.stmk.gv.at/image/services/OGD_RDATA/FranziszeischerKataster/ImageServer/WMSServer",
+            extra={
+                "role": "Franziszeischer Kataster, historical cadastre (WMS)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+OOE_AT = SourceConfig(
+    key="ooe_at",
+    display_name="Land Oberösterreich - DORIS (Austria)",
+    country="Austria",
+    organisation="Land Oberösterreich",
+    gateways=[
+        # DORIS's INSPIRE view service (annex I to III themes), from the INSPIRE geoportal
+        # record; no separate DORIS orthophoto WMS was found.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://ags.doris.at/arcgis/services/INSPIRE/MapServer/WMSServer",
+            extra={"role": "INSPIRE view service (WMS, 30 layers)", "service": "wms"},
+        ),
+    ],
+)
+
+
+GENEVE_CH = SourceConfig(
+    key="geneve_ch",
+    display_name="Canton de Genève - SITG (Switzerland)",
+    country="Switzerland",
+    organisation="Canton de Genève",
+    gateways=[
+        # SITG orthophoto 2023. The older vector base-plan service tried (sitgags2) now
+        # redirects to the canton's home page and the ORTHOPHOTOS_COLLECTION service returns
+        # HTTP 499.
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://raster.sitg.ge.ch/arcgis/services/ORTHOPHOTOS_2023_EPSG2056/MapServer/WMSServer",
+            extra={"role": "Orthophoto 2023 (WMS)", "service": "wms"},
         ),
     ],
 )
@@ -1429,4 +2328,34 @@ def all_seed_sources():
         BOLZANO_IT,
         ICGC_ES,
         SLF_CH,
+        IGN_ES,
+        ITACYL_ES,
+        EUSKADI_ES,
+        NAVARRA_ES,
+        OAPN_ES,
+        WIEN_AT,
+        VORARLBERG_AT,
+        TRENTINO_IT,
+        LOMBARDIA_IT,
+        VALAIS_CH,
+        URI_CH,
+        KARTVERKET_NO,
+        LMI_IS,
+        LECHNER_HU,
+        IGM_EC,
+        IGN_AR,
+        IIAP_PE,
+        IDECHILE_CL,
+        ENERGIA_CL,
+        AGKK_BG,
+        ZBGIS_SK,
+        CUZK_CZ,
+        GUGIK_PL,
+        KTIMATOLOGIO_GR,
+        EXEA_BG,
+        CRAIG_FR,
+        ARAGON_ES,
+        STMK_AT,
+        OOE_AT,
+        GENEVE_CH,
     ]

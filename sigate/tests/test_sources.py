@@ -109,7 +109,7 @@ def test_seed_basemap_at_has_wmts_only_no_wfs():
     assert BASEMAP_AT.gateway("wfs") is None
 
 
-def test_all_seed_sources_includes_all_twenty_two_seeded_sources():
+def test_all_seed_sources_includes_all_fifty_two_seeded_sources():
     sources = all_seed_sources()
     keys = {s.key for s in sources}
     assert keys == {
@@ -135,6 +135,36 @@ def test_all_seed_sources_includes_all_twenty_two_seeded_sources():
         "bolzano_it",
         "icgc_es",
         "slf_ch",
+        "ign_es",
+        "itacyl_es",
+        "euskadi_es",
+        "navarra_es",
+        "oapn_es",
+        "wien_at",
+        "vorarlberg_at",
+        "trentino_it",
+        "lombardia_it",
+        "valais_ch",
+        "uri_ch",
+        "kartverket_no",
+        "lmi_is",
+        "lechner_hu",
+        "igm_ec",
+        "ign_ar",
+        "iiap_pe",
+        "idechile_cl",
+        "energia_cl",
+        "agkk_bg",
+        "zbgis_sk",
+        "cuzk_cz",
+        "gugik_pl",
+        "ktimatologio_gr",
+        "exea_bg",
+        "craig_fr",
+        "aragon_es",
+        "stmk_at",
+        "ooe_at",
+        "geneve_ch",
     }
 
 

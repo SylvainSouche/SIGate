@@ -2,7 +2,7 @@
 
 Functional spec for **SIGate**, a QGIS plugin exposing multi-country geodata discovery (originally built and tested as the standalone `atom_explorer_gui.py`/`gis.py`/`fetch_zone_tile.py` tools, IGN-focused) as new categories in QGIS's native Data Source Manager, rather than a standalone plugin window.
 
-**Status: implemented, packaged, and iterated on real reported behavior** — four tabs (WM(T)S, Bulk Listing, WFS, ArcGIS REST) registered and working against real endpoints of eleven countries' sources (see `sources.md`), `metadata.txt` at `0.0.83`, declared for QGIS 3.40 to 4.99 including Qt6 (`supportsQt6=True`), under this project's own build-counter versioning convention (see `dev_workflow.md`'s coding rules). This spec describes the current, real architecture; `dev_workflow.md` is the detailed, append-only history of every fix and feature addition, in the order they actually happened — read that alongside this document for *why* something is shaped the way it is, not just *what* it is. **The requirements, decisions, use cases and their links to code live in `project-model/`** (see section 0). License: BSD-3-Clause.
+**Status: implemented, packaged, and iterated on real reported behavior** — four tabs (WM(T)S, Bulk Listing, WFS, ArcGIS REST) registered and working against real endpoints of eleven countries' sources (see `sources.md`), `metadata.txt` at `0.0.84`, declared for QGIS 3.40 to 4.99 including Qt6 (`supportsQt6=True`), under this project's own build-counter versioning convention (see `dev_workflow.md`'s coding rules). This spec describes the current, real architecture; `dev_workflow.md` is the detailed, append-only history of every fix and feature addition, in the order they actually happened — read that alongside this document for *why* something is shaped the way it is, not just *what* it is. **The requirements, decisions, use cases and their links to code live in `project-model/`** (see section 0). License: BSD-3-Clause.
 
 ---
 
@@ -154,7 +154,7 @@ The git repository root sits one level above `sigate/` itself - `sigate/` is spe
 
 Everything under `gateways/`, `download/`, and `sources/` is pure Python with no Qt dependency — testable without a live QGIS install. Only `ui/` is Qt/QGIS-dependent, and correspondingly the only layer whose tests need a real (headless) QGIS install to run (`tests/conftest.py`'s `qgis_app` fixture) - `make test-pure`/`make verify-pure` run everything except those specifically, for an environment (like the one this whole project was built in) with no real QGIS install at all.
 
-The model of requirements and decisions, `project-model/`, sits at the repository root beside `sigate/` and is not part of the installed plugin.
+The model of requirements and decisions, `project-model/`, and the service catalog, `catalog/` (a SQLite database of services and layer names with its builder, see `catalog/README.md`), sit at the repository root beside `sigate/` and are not part of the installed plugin.
 
 ```
 sigate/

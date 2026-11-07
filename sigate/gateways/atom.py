@@ -21,7 +21,7 @@ import ssl
 import time
 import xml.etree.ElementTree as ET
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 from .atom_constants import (
@@ -151,6 +151,15 @@ def _extract_ows_exception_text(body: str) -> str:
     return body.strip()[:500]
 
 
+def _ascii_url(url):
+    """The URL with any non-ASCII characters percent-encoded (UTF-8).
+    urllib refuses to send a URL containing one - Chile's energy service
+    is published at ".../Visor_IDE_Energ\u00eda/MapServer/WMSServer" and
+    failed with a UnicodeEncodeError - while reserved characters and
+    existing %XX escapes must stay exactly as they are."""
+    return quote(url, safe="%/:?#[]@!$&'()*+,;=~-._")
+
+
 def http_get(url, timeout=30, extra_headers=None):
     """Default fetch implementation, used when no `fetch` is injected.
     extra_headers, when given, is merged into the request's own headers -
@@ -174,7 +183,7 @@ def http_get(url, timeout=30, extra_headers=None):
     headers = {"User-Agent": USER_AGENT, "Accept": ACCEPT_HEADER}
     if extra_headers:
         headers.update(extra_headers)
-    req = Request(url, headers=headers)
+    req = Request(_ascii_url(url), headers=headers)
     try:
         with urlopen(req, timeout=timeout, context=_SSL_CONTEXT) as r:
             return r.read()

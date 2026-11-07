@@ -34,6 +34,36 @@ Sources that were researched but are *not* bundled live in [`candidate_sources.m
 | Provincia di Bolzano (`bolzano_it`) | Italy | WFS, WMS | WFS, WM(T)S | None | Working (live-checked 2026-10-07) |
 | ICGC avalanches (`icgc_es`) | Spain | WMS ×2 | WM(T)S | None | Working (live-checked 2026-10-07) |
 | SLF terrain maps (`slf_ch`) | Switzerland | WMTS | WM(T)S | None | Working (live-checked 2026-10-07); terms of use not stated |
+| IGN España (`ign_es`) | Spain | WMS, WMTS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| ITACyL, Castilla y León (`itacyl_es`) | Spain | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| geoEuskadi, Basque Country (`euskadi_es`) | Spain | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| IDENA, Navarra (`navarra_es`) | Spain | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| OAPN, national parks (`oapn_es`) | Spain | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Stadt Wien (`wien_at`) | Austria | WFS, WMS | WFS, WM(T)S | None | Working (live-checked 2026-11-07) |
+| Land Vorarlberg, VoGIS (`vorarlberg_at`) | Austria | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Provincia di Trento, SIAT (`trentino_it`) | Italy | WFS, WMS | WFS, WM(T)S | None | Working (live-checked 2026-11-07) |
+| Regione Lombardia (`lombardia_it`) | Italy | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Canton du Valais, avalanches (`valais_ch`) | Switzerland | ArcGIS REST, WMS | ArcGIS REST, WM(T)S | None | Working (live-checked 2026-11-07) |
+| Kanton Uri, geoportal (`uri_ch`) | Switzerland | WFS, WMS | WFS, WM(T)S | None | Working (live-checked 2026-11-07) |
+| Kartverket (`kartverket_no`) | Norway | WMS, WMTS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Landmælingar Íslands (`lmi_is`) | Iceland | WMS, WMTS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Lechner Knowledge Centre (`lechner_hu`) | Hungary | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| IGM (`igm_ec`) | Ecuador | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| IGN (`ign_ar`) | Argentina | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| IIAP (`iiap_pe`) | Peru | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| IDE Chile geoportal (`idechile_cl`) | Chile | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Ministerio de Energía (`energia_cl`) | Chile | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| AGKK (`agkk_bg`) | Bulgaria | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| ÚGKK SR, ZBGIS (`zbgis_sk`) | Slovakia | WMS, WMTS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| ČÚZK (`cuzk_cz`) | Czechia | WMS, WMTS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| GUGiK (`gugik_pl`) | Poland | WMS, WMTS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Ktimatologio (`ktimatologio_gr`) | Greece | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| ExEA (`exea_bg`) | Bulgaria | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| CRAIG, Auvergne-Rhône-Alpes (`craig_fr`) | France | WFS, WMS | WFS, WM(T)S | None | Working (live-checked 2026-11-07) |
+| IDEAragón, Aragón (`aragon_es`) | Spain | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Land Steiermark (`stmk_at`) | Austria | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Land Oberösterreich, DORIS (`ooe_at`) | Austria | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Canton de Genève, SITG (`geneve_ch`) | Switzerland | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
 
 The four tabs each accept certain gateway types: **ArcGIS REST** takes ArcGIS REST MapServer/FeatureServer services; **Bulk Download** takes Atom, STAC and the Geonorge catalog; **WFS** takes WFS; **WM(T)S** takes WMTS and plain WMS (a connection marked `service=wms` is read as WMS; an unmarked one tries WMTS first and falls back to WMS). Export as GeoTIFF is WMTS-only.
 
@@ -218,6 +248,7 @@ INRAE's own GeoServer: the CLPA (avalanche location map) and the EPA avalanche e
   - Snow avalanche awareness zones (modelled): `https://kart.nve.no/enterprise/rest/services/SnoskredAktsomhet/MapServer`
   - Snow and rockfall awareness zones (modelled): `https://kart.nve.no/enterprise/rest/services/SkredSnoSteinAkt/MapServer`
   - `SnoskredAktsomhet` has six layers: S3 awareness zones (359,235 polygons), S2 without and with forest effect (369,620 and 289,317), forest of importance for avalanches (1,303,740) and a coverage map. `SkredSnoSteinAkt` combines snow and rockfall zones (78,929 polygons). Also on that server, not seeded: `SkredSnoForsvaret` (release areas 111,720, runout areas 104,308) and `Skredfaresoner3` (hazard zones with return periods).
+- Snow avalanche release and runout areas (Defence, modelled): `https://kart.nve.no/enterprise/rest/services/SkredSnoForsvaret/MapServer` — release areas (111,720 polygons) and runout areas (104,308) modelled for the Norwegian Defence; same terrain-based approach and caveats as the awareness zones. Added 2026-11-07.
 
 ## Italy — Valle d'Aosta, SCT (`vda_it`)
 
@@ -354,6 +385,7 @@ The Bavarian surveying office's open WMS, `geoservices.bayern.de/od/wms`: CC BY 
 - Terrain relief: `https://geoservices.bayern.de/od/wms/dgm/v1/relief`
 - Parcel map (ALKIS): `https://geoservices.bayern.de/od/wms/alkis/v1/parzellarkarte`
 - The `dgm1`, `dgm5` and contour-line WMS paths answered HTTP 500 and are not seeded.
+- WMTS Geobasisdaten (web map, grey web map, aerial, colour-infrared aerial, topographic maps, labels; 6 layers): `https://geoservices.bayern.de/od/wmts/geobasis/v1/1.0.0/WMTSCapabilities.xml` (added 2026-11-07; the survey's own capture recorded no working URL).
 
 ## Germany — LfU Bayern, natural hazards (`lfu_by`)
 
@@ -377,6 +409,13 @@ The province's civil-protection hazard services (GeoServer, no authentication, l
 - Hazards register (WMS): `https://geoservices2.civis.bz.it/geoserver/pczs-Hazards/ows`
 - The avalanche event register (LAKA, *Catasto degli eventi valanghivi*): `EventsRegister-Avalanches-Events` (1,400 features), `EventsRegister-Avalanches-Areas` (1,968 polygons with names and years) and `ProtectionStructures-AvalanchesWorks` (5,778). 16 WFS types and 24 WMS layers in all, also covering floods, debris flows, rockfall and earthquakes.
 
+### Other provincial GeoServers (added 2026-11-07)
+- Geoservices 1 (WMS, 277 layers): `https://geoservices1.civis.bz.it/geoserver/ows`
+- Geoservices 1 (WFS, 208 types): `https://geoservices1.civis.bz.it/geoserver/ows`
+- Geoservices 3 (WMS, 143 layers): `https://geoservices3.civis.bz.it/geoserver/ows`
+- Geoservices 3 (WFS, 126 types): `https://geoservices3.civis.bz.it/geoserver/ows`
+- Geoservices 1 holds administrative units, territorial plans (landscape plan), hydrology and more; Geoservices 3 holds territorial plans, addresses and roads. The province publishes most layers as CC0 (OSM wiki, "Geoservices Import Alto Adige").
+
 ## Spain — ICGC, avalanches in Catalonia (`icgc_es`)
 
 The Cartographic and Geological Institute of Catalonia, which also issues the Pyrenean avalanche bulletin.
@@ -386,6 +425,13 @@ The Cartographic and Geological Institute of Catalonia, which also issues the Py
 - INSPIRE avalanche risk zones: `https://geoserveis.ide.cat/servei/catalunya/inspire-zones-riscos-naturals/wms`
 - `nivoallaus` has 12 layers: avalanche zones (photo- and field-interpreted), historical avalanches from surveys, recent avalanches from observations, observation points, controlled areas, linear, point and reforestation protections, slope classes of possible release zones, and nivoclimatic zones. Original CRS EPSG:25831. The INSPIRE service has one layer, `NZ.SnowAvalanche`.
 
+### Base maps, orthophotos and topography (added 2026-11-07)
+- Base map (12 layers): `https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wms`
+- Territorial orthophoto series (126 layers): `https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms`
+- Territorial topography (34 layers): `https://geoserveis.icgc.cat/servei/catalunya/topografia-territorial/wms`
+- 100 emblematic summits: `https://geoserveis.icgc.cat/serveis/catalunya/icc_100cims/wms`
+- ICGC's terms are at `http://www.icgc.cat/condicions` (copyright, per the capabilities).
+
 ## Switzerland — SLF avalanche terrain maps (`slf_ch`)
 
 The WSL Institute for Snow and Avalanche Research's public tile service, the one that White Risk and map.geo.admin.ch use.
@@ -394,6 +440,321 @@ The WSL Institute for Snow and Avalanche Research's public tile service, the one
 - `https://map.slf.ch/public/mapcache/wmts`
 - Four layers, EPSG:2056 and 3857, Switzerland only: `ch.slf.terrainclassification-hybr` (Classified Avalanche Terrain, CAT: potential release and runout areas), `ch.slf.terrainclassification-hom` (Avalanche Terrain Hazard, ATH: release, runout and consequences), `ch.slf.permafrost-pgim` (permafrost and ground-ice map) and `ch.slf.whiterisk-pistes` (ski pistes from OSM).
 - The maps describe static terrain, not the current avalanche situation, and assume small to large (not very large) avalanches; they disregard narrow ridges, dense forest and slopes over 50°. The capabilities state **no licence**: the terms of use have not been checked.
+
+## Spain — IGN España (`ign_es`)
+
+Spain's national mapping institute (IGN/CNIG, IDEE). All answered live on 2026-11-07. National terms are mostly CC BY 4.0 (not re-read here). Layers include the PNOA orthophoto, IGN-Base street map, the raster topographic map MTN, and the elevation model MDT (spot heights, contours, grid).
+
+### WMS — WM(T)S tab
+- Elevation model MDT: spot heights, contours, grid (WMS): `https://servicios.idee.es/wms-inspire/mdt`
+- PNOA orthophoto (WMS): `https://www.ign.es/wms-inspire/pnoa-ma`
+- Administrative units (WMS): `https://www.ign.es/wms-inspire/unidades-administrativas`
+
+### WMTS — WM(T)S tab
+- PNOA orthophoto, most recent (WMTS): `https://www.ign.es/wmts/pnoa-ma`
+- IGN-Base street map (WMTS): `https://www.ign.es/wmts/ign-base`
+- Raster topographic map MTN (WMTS): `https://www.ign.es/wmts/mapa-raster`
+- Elevation model MDT (WMTS): `https://servicios.idee.es/wmts/mdt`
+
+
+## Spain — ITACyL, Castilla y León (`itacyl_es`)
+
+The agricultural technology institute's orthophoto WMS (43 layers by year); Castilla y León borders the Picos de Europa.
+
+### WMS — WM(T)S tab
+- Orthophotos by year (43 layers): `https://orto.wms.itacyl.es/WMS`
+
+
+## Spain — geoEuskadi, Basque Country (`euskadi_es`)
+
+The Basque government's cartography WMS (117 layers), including derived terrain layers (`CART_DERIV_*`: slopes, aspects, shading).
+
+### WMS — WM(T)S tab
+- Cartography incl. derived slope, aspect and hillshade (117 layers): `https://www.geo.euskadi.eus/WMS_KARTOGRAFIA`
+
+
+## Spain — IDENA, Navarra (`navarra_es`)
+
+Navarra's spatial data infrastructure. About 1,300 layers, so the capabilities answer is slow (8 s).
+
+### WMS — WM(T)S tab
+- Navarra spatial data infrastructure (about 1,300 layers): `https://idena.navarra.es/ogc/wms`
+
+
+## Spain — OAPN, national parks (`oapn_es`)
+
+Spain's national parks agency; limits and peripheral protection zones (Picos de Europa among them). CC BY-SA 3.0 ES per its capabilities. **Served over plain http**: the https address fails certificate verification.
+
+### WMS — WM(T)S tab
+- National park limits and peripheral protection zones: `http://sigred.oapn.es/geoserverOAPN/LimitesParquesNacionalesZPP/ows`
+
+
+## Austria — Stadt Wien (`wien_at`)
+
+Vienna's open-data geoserver: 375 WMS layers and 377 WFS types. Urban data, not alpine.
+
+### WFS — WFS tab
+- City of Vienna open data (377 feature types): `https://data.wien.gv.at/daten/geo`
+
+### WMS — WM(T)S tab
+- City of Vienna open data (375 layers): `https://data.wien.gv.at/daten/geo`
+
+
+## Austria — Land Vorarlberg, VoGIS (`vorarlberg_at`)
+
+Vorarlberg's geoinformation system. Only the aerial-photo map file answers with layers (36, by year); the INSPIRE map file and two terrain map files tried returned none.
+
+### WMS — WM(T)S tab
+- Aerial photographs by year (36 layers): `https://vogis.cnv.at/mapserver/mapserv?map=i_luftbilder_r_wms.map`
+
+
+## Italy — Provincia di Trento, SIAT (`trentino_it`)
+
+Trentino's geoportal GeoServer, workspace `stem` only (101 WMS layers, 68 WFS types). The layer names suggest LiDAR-derived surface and terrain models per area.
+
+### WFS — WFS tab
+- SIAT 'stem' workspace (WFS, 68 types): `https://siat.provincia.tn.it/geoserver/stem/ows`
+
+### WMS — WM(T)S tab
+- SIAT 'stem' workspace (WMS, 101 layers): `https://siat.provincia.tn.it/geoserver/stem/ows`
+
+
+## Italy — Regione Lombardia (`lombardia_it`)
+
+A single orthophoto image service. The regional geoportal's other services were not found at a stable address.
+
+### WMS — WM(T)S tab
+- Orthophoto 2021: `https://www.cartografia.servizirl.it/arcgis5/services/BaseMap/Ortofoto2021/ImageServer/WMSServer`
+
+
+## Switzerland — Canton du Valais, avalanches (`valais_ch`)
+
+Valais natural-hazard services: the FeatureServer holds the avalanche map (2,696 polygons) and the register of recorded avalanches (4,727 events) on public ArcGIS Online; the WMS has 11 layers.
+
+### ArcGIS REST — ArcGIS REST tab
+- Avalanche map and recorded avalanches (REST): `https://services1.arcgis.com/rMlsWo8szOzlrpCq/ArcGIS/rest/services/DANAT_avalanche/FeatureServer`
+
+### WMS — WM(T)S tab
+- Natural hazards DANAT (WMS, 11 layers): `https://sit.vs.ch/arcgis/services/DANAT/MapServer/WMSServer`
+
+
+## Switzerland — Kanton Uri, geoportal (`uri_ch`)
+
+Uri's whole geoportal: 614 WMS layers and 467 WFS types, including the Lawinenkataster (`forst:lawinenkarte`).
+
+### WFS — WFS tab
+- Canton geoportal (WFS, 467 types): `https://geo.ur.ch/wfs`
+
+### WMS — WM(T)S tab
+- Canton geoportal (WMS, 614 layers): `https://geo.ur.ch/wms`
+
+
+## Norway — Kartverket (`kartverket_no`)
+
+Norway's mapping authority: a topographic WMS (227 layers) and a WMTS (`topo`, `toporaster`, `sjokartraster`, `topograatone`).
+
+### WMS — WM(T)S tab
+- Topographic maps (WMS, 227 layers): `https://wms.geonorge.no/skwms1/wms.topo`
+
+### WMTS — WM(T)S tab
+- Topographic and sea charts (WMTS, 4 layers): `https://cache.kartverket.no/v1/service`
+
+
+## Iceland — Landmælingar Íslands (`lmi_is`)
+
+The National Land Survey of Iceland. The WMS capabilities name the service ArcticSDI_IS; the tile cache includes IslandsDEM slope in percent. The capabilities state "no" under fees and point to `https://www.natt.is/en/resources/open-data`, which was not read.
+
+### WMS — WM(T)S tab
+- Iceland geodata (WMS, 550 layers): `https://gis.lmi.is/geoserver/ows`
+- Web-mercator cache incl. DEM slope (WMS, 28 layers): `https://gis.lmi.is/mapcache/web-mercator`
+
+### WMTS — WM(T)S tab
+- Iceland tile layers (WMTS, 51 layers): `https://gis.lmi.is/geoserver/gwc/service/wmts`
+
+
+## Hungary — Lechner Knowledge Centre (`lechner_hu`)
+
+Three open INSPIRE view services (buildings, land use 2023, orthophoto 2007). The centre also sells services under contract (general terms ASZF 2024); only these INSPIRE endpoints were found open.
+
+### WMS — WM(T)S tab
+- Buildings: `https://inspire.lechnerkozpont.hu/geoserver/BU/ows`
+- Land use 2023: `https://inspire.lechnerkozpont.hu/geoserver/LU.NGMHU/ows`
+- Orthophoto 2007: `https://inspire.lechnerkozpont.hu/geoserver/OI.2007/ows`
+
+
+## Ecuador — IGM (`igm_ec`)
+
+Ecuador's military geographic institute: base cartography 1:25,000 and 1:1,000,000 and an elevation model with shading.
+
+### WMS — WM(T)S tab
+- Base cartography 1:25,000 (147 layers): `https://www.geoportaligm.gob.ec/25k/ows`
+- Elevation model and shading (3 layers): `https://www.geoportaligm.gob.ec/dtm/ows`
+- National base cartography 1:1,000,000 (74 layers): `https://www.geoportaligm.gob.ec/nacional/ows`
+
+
+## Argentina — IGN (`ign_ar`)
+
+The national geographic institute's WMS, 192 layers. Its capabilities state free reuse including redistribution. It timed out once from the same machine before answering.
+
+### WMS — WM(T)S tab
+- Instituto Geográfico Nacional (192 layers): `https://wms.ign.gob.ar/geoserver/ows`
+
+
+## Peru — IIAP (`iiap_pe`)
+
+One thematic layer of the Peruvian Amazon research institute.
+
+### WMS — WM(T)S tab
+- Scientific publications (1 layer): `https://geoservicios.iiap.gob.pe/geoserver/publicaciones_cientificas/ows`
+
+
+## Chile — IDE Chile geoportal (`idechile_cl`)
+
+Fourteen thematic WMS of the national spatial data infrastructure, one workspace each and mostly one layer; most are social infrastructure (kindergartens, police, sports). Of outdoor interest: Sendero de Chile, wetlands, coastal zoning (26 layers). The CSW catalogue at `https://geoportal.cl/csw` is not used.
+
+### WMS — WM(T)S tab
+- Capitals: `https://geoportal.cl/geoserver/Capitales/ows`
+- SERNAM centres: `https://geoportal.cl/geoserver/Centros_SERNAM/ows`
+- Carabineros barracks: `https://geoportal.cl/geoserver/Cuarteles_Carabineros/ows`
+- Wetlands: `https://geoportal.cl/geoserver/Humedales/ows`
+- Air infrastructure: `https://geoportal.cl/geoserver/Infraestructura_Aerea/ows`
+- Sports infrastructure: `https://geoportal.cl/geoserver/Infraestructura_Deportiva/ows`
+- Integra kindergartens: `https://geoportal.cl/geoserver/Jardines_Infantiles_Fundacion_Integra/ows`
+- JUNJI kindergartens: `https://geoportal.cl/geoserver/Jardines_Infantiles_JUNJI/ows`
+- Plan Cuadrante (policing quadrants): `https://geoportal.cl/geoserver/Plan_Cuadrante/ows`
+- Adoption programmes: `https://geoportal.cl/geoserver/Programas_de_Adopcion/ows`
+- Juvenile justice programmes: `https://geoportal.cl/geoserver/Programas_de_Justicia_Juvenil/ows`
+- Aquifer restrictions and prohibitions: `https://geoportal.cl/geoserver/Restriccion_Prohibicion_Acuiferos/ows`
+- Sendero de Chile (national trail): `https://geoportal.cl/geoserver/Sendero_Chile/ows`
+- Coastal zoning (26 layers): `https://geoportal.cl/geoserver/Zonificacion_Borde_Costero/ows`
+
+
+## Chile — Ministerio de Energía (`energia_cl`)
+
+The energy ministry's infrastructure viewer, 31 layers. The URL contains an accented character, which SIGate percent-encodes since version 0.0.84.
+
+### WMS — WM(T)S tab
+- Energy infrastructure viewer (31 layers): `https://ide-energia.minenergia.cl/server/services/IDE_Energia/Visor_IDE_Energía/MapServer/WMSServer`
+
+
+## Bulgaria — AGKK (`agkk_bg`)
+
+The cadastre agency's INSPIRE view service: four administrative-unit layers; the capabilities state that no conditions apply.
+
+### WMS — WM(T)S tab
+- INSPIRE administrative units (4 layers): `https://inspire.cadastre.bg/arcgis/rest/services/Administrative_Unit/MapServer/exts/InspireView/service`
+
+
+## Slovakia — ÚGKK SR, ZBGIS (`zbgis_sk`)
+
+The geodesy and cartography office's ZBGIS services: 12 WMS and 2 WMTS (S-JTSK), all answering live on 2026-11-07 although the survey's sandbox timed out on them. Licence CC BY 4.0 per the office's services page.
+
+### WMS — WM(T)S tab
+- Base map (150 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_wms_featureinfo/service.svc/get`
+- Orthophoto (3 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wms/service.svc/get`
+- Elevation model (3 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_dmr_wms/service.svc/get`
+- Relief and elevation (7 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_vyskopis_wms_featureinfo/service.svc/get`
+- Surface (7 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_povrch_wms_featureinfo/service.svc/get`
+- Vegetation (15 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_vegetacia_wms_featureinfo/service.svc/get`
+- Hydrography (19 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_vodstvo_wms_featureinfo/service.svc/get`
+- Man-made features (56 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_antropogenne_prvky_wms_featureinfo/service.svc/get`
+- Administrative boundaries (5 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_administrativne_hranice_wms_featureinfo/service.svc/get`
+- Geographical names (6 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_geograficke_nazvoslovie_wms/service.svc/get`
+- Geodetic reference points (20 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_referencny_geodeticky_bod_wms_featureinfo/service.svc/get`
+- Aeronautical information (2 layers) (WMS): `https://zbgisws.skgeodesy.sk/zbgis_letecko_navigacne_informacie_wms_featureinfo/service.svc/get`
+
+### WMTS — WM(T)S tab
+- Base map in S-JTSK (WMTS): `https://zbgisws.skgeodesy.sk/zbgis_wmts_sjtsk/service.svc/get`
+- Orthophoto in S-JTSK (WMTS): `https://zbgisws.skgeodesy.sk/zbgis_ortofoto_wmts_sjtsk/service.svc/get`
+
+
+## Czechia — ČÚZK (`cuzk_cz`)
+
+The national land survey: orthophoto in WMS and WMTS and the DMR 5G elevation model with hillshade and aspect layers. The ZTM and ZABAGED map services tried returned HTTP 400 and are not seeded.
+
+### WMS — WM(T)S tab
+- Orthophoto (WMS): `https://ags.cuzk.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer`
+- Elevation model DMR 5G with hillshade and aspect (WMS, 9 layers): `https://ags.cuzk.cz/arcgis2/services/dmr5g/ImageServer/WMSServer`
+
+### WMTS — WM(T)S tab
+- Orthophoto (WMTS): `https://ags.cuzk.cz/arcgis1/rest/services/ORTOFOTO/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+
+
+## Poland — GUGiK (`gugik_pl`)
+
+The national geoportal: orthophoto WMTS and a shaded-relief WMS. The orthophoto WMS path and the TOPO WMS tried returned 404 and 401.
+
+### WMS — WM(T)S tab
+- Shaded relief from the terrain model (WMS): `https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WMS/ShadedRelief`
+
+### WMTS — WM(T)S tab
+- Orthophoto (WMTS): `https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution`
+
+
+## Greece — Ktimatologio (`ktimatologio_gr`)
+
+The Hellenic Cadastre's open WMS, a single BASEMAP layer.
+
+### WMS — WM(T)S tab
+- Open base map (WMS): `https://gis.ktimanet.gr/wms/wmsopen/wmsserver.aspx`
+
+
+## Bulgaria — ExEA (`exea_bg`)
+
+The Environment Executive Agency's INSPIRE services (39 layers). Answers over https; the survey recorded the http address, which resets the connection.
+
+### WMS — WM(T)S tab
+- INSPIRE environment layers (39 layers): `https://inspire.eea.government.bg/geoserver/inspire/ows`
+
+
+## France — CRAIG, Auvergne-Rhône-Alpes (`craig_fr`)
+
+The Alpine regional geographic-information centre. The `tiles.craig.fr/mnt` service has relief, hillshade, colour and **slope** layers; the open WMS and WFS carry about 150 regional layers each. Found through the geOrchestra metadata records and checked live on 2026-11-07; the survey recorded only the portal.
+
+### WFS — WFS tab
+- Open regional data (WFS, 147 types): `https://ids.craig.fr/wxs/public/wfs`
+
+### WMS — WM(T)S tab
+- Elevation: relief, hillshade, colour, slope (WMS, 10 layers): `https://tiles.craig.fr/mnt/service`
+- Addresses and named places (WMS, 3 layers): `https://tiles.craig.fr/adresse/ows`
+- Cadastral plan (WMS): `https://tiles.craig.fr/pci/service`
+- Open regional data (WMS, 154 layers): `https://ids.craig.fr/wxs/public/wms`
+
+
+## Spain — IDEAragón, Aragón (`aragon_es`)
+
+Aragón's spatial-data infrastructure (central Pyrenees). The addresses come from the service's own WMS page, `https://idearagon.aragon.es/en/wms.jsp`.
+
+### WMS — WM(T)S tab
+- Aerial and satellite imagery (WMS, 4 layers): `https://idearagon.aragon.es/AragonFoto`
+- Reference cartography (WMS, 3 layers): `https://idearagon.aragon.es/AragonReferencia`
+- Land planning (WMS, 25 layers): `https://idearagon.aragon.es/SIUa_WMS`
+- Viewer layers (WMS, about 700 layers): `https://idearagon.aragon.es/Visor2D`
+
+
+## Austria — Land Steiermark (`stmk_at`)
+
+One open-government layer (the Franziszeischer Kataster, a historical cadastre), CC BY 4.0 per the state's page; also offered as WMTS. No general index of Styrian services was found.
+
+### WMS — WM(T)S tab
+- Franziszeischer Kataster, historical cadastre (WMS): `https://gis.stmk.gv.at/image/services/OGD_RDATA/FranziszeischerKataster/ImageServer/WMSServer`
+
+
+## Austria — Land Oberösterreich, DORIS (`ooe_at`)
+
+DORIS's INSPIRE view service (annex I to III themes, 30 layers). No separate orthophoto WMS was found.
+
+### WMS — WM(T)S tab
+- INSPIRE view service (WMS, 30 layers): `https://ags.doris.at/arcgis/services/INSPIRE/MapServer/WMSServer`
+
+
+## Switzerland — Canton de Genève, SITG (`geneve_ch`)
+
+The orthophoto 2023. The older vector base-plan service tried now redirects to the canton's home page; see the findings report.
+
+### WMS — WM(T)S tab
+- Orthophoto 2023 (WMS): `https://raster.sitg.ge.ch/arcgis/services/ORTHOPHOTOS_2023_EPSG2056/MapServer/WMSServer`
+
 
 ---
 

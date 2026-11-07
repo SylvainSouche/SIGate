@@ -422,7 +422,9 @@ def test_widget_shows_two_distinct_ign_entries_public_and_private(qgis_app):
     widget = _make_widget(qgis_app, fetch=lambda url: _multi_layer_capabilities_xml())
     combo = widget.connection_manager.combo
     ign_entries = [
-        combo.itemText(i) for i in range(combo.count()) if "IGN" in combo.itemText(i)
+        combo.itemText(i)
+        for i in range(combo.count())
+        if combo.itemText(i).startswith("IGN (France)")
     ]
     assert len(ign_entries) == 2
     assert any("public" in label for label in ign_entries)

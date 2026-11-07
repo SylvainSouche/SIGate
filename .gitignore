@@ -37,3 +37,7 @@ Thumbs.db
 # Coverage
 .coverage
 htmlcov/
+
+# Service catalog: raw cached capabilities documents (rebuilt by catalog/build_catalog.py)
+catalog/cache/
+catalog/documents/*.pdf
