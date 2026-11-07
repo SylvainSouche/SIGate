@@ -1,0 +1,12 @@
+# Leads for other entry points of seeded entities, found by search and not by the address
+# patterns the builder tries. One per line: source_key|PROTOCOL|url|where it came from.
+# The builder probes each one; answers become services (origin "lead"), failures stay
+# in the discovered table with their error.
+ldbv_by|WFS|https://geoservices.bayern.de/wfs/v1/ogc_atkis_basisdlm.cgi|LDBV newsletter: ATKIS Basis-DLM WFS, no credentials
+ldbv_by|CSW|http://geoportal.bayern.de/csw/gdi|Bavarian geoportal catalogue, named in the Geobasisdaten WMTS capabilities
+ldbv_by|WMS|https://geoservices.bayern.de/od/wms/dgm/v1/hl|Bavarian planning guide: terrain service (HTTP 500 earlier in the session)
+ign_es|CSW|http://www.idee.es/csw-inspire-idee/srv/spa/csw|IDEE metadata catalogue, the entry to the regional catalogues
+ign_es|WFS|https://servicios.idee.es/wfs-inspire/hidrografia|IDEE INSPIRE WFS by theme (2019 presentation)
+ign_es|WFS|https://servicios.idee.es/wfs-inspire/transportes|IDEE INSPIRE WFS by theme (2019 presentation)
+ign_es|WFS|https://servicios.idee.es/wfs-inspire/ocupacion-suelo|IDEE INSPIRE WFS by theme (2019 presentation)
+lombardia_it|WMS|https://www.cartografia.servizirl.it/expo/services/gpt/accelerogrammi_def/MapServer/WMSServer|Geoportale della Lombardia dataset page (natural accelerograms)
