@@ -1,0 +1,267 @@
+fvg_it | HUB | https://irdat.regione.fvg.it/consultatore-dati-ambientali-territoriali/home?language=it | IRDATfvg catalogo dati ambientali e territoriali
+fvg_it | DOC | https://www.regione.fvg.it/rafvg/export/sites/default/RAFVG/ambiente-territorio/conoscere-ambiente-territorio/allegati/LineeGuida_Compilazione_metadati_Catalogo_IRDAT_v4-20.pdf | Linee guida compilazione metadati catalogo IRDAT v4.20
+fvg_it | DOC | https://www.regione.fvg.it/rafvg/export/sites/default/RAFVG/ambiente-territorio/conoscere-ambiente-territorio/allegati/Guida_allxuso_Gestore_Catalogo_IRDAT_V3.pdf | Guida all'uso gestore catalogo IRDAT v3
+fvg_it | HUB | https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/conoscere-ambiente-territorio/FOGLIA4/ | Basi cartografiche regionali (licenza IODL, norme, formati)
+fvg_it | HUB | https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/conoscere-ambiente-territorio/FOGLIA5/ | Informazioni sui servizi WMS
+fvg_it | DOC | https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/conoscere-ambiente-territorio/FOGLIA5/allegati/Lista_WMS_IRDATfvg.docx | Lista WMS IRDATfvg (Word)
+fvg_it | HUB | https://www.regione.fvg.it/rafvg/cms/RAFVG/ambiente-territorio/conoscere-ambiente-territorio/FOGLIA4/FOGLIA5/ | Informazioni sui formati (vettoriali, LiDAR, raster)
+fvg_it | TERMS | https://dati.gov.it/content/italian-open-data-license-v20 | Italian Open Data License v2.0 (IODL 2.0)
+fvg_it | TERMS | https://www.regione.fvg.it/rafvg/cms/RAFVG/notaInformativa/ | Note legali Regione FVG
+uri_ch | HUB | https://www.ur.ch/raumumwelt/1340 | Kanton Uri Geoinformationen
+uri_ch | HUB | https://www.ur.ch/publikationen/8972 | Anleitung Geo Uri
+uri_ch | HUB | https://oereb.ur.ch/datenmodelle-uri | Datenmodelle Uri (OEREB, Modelldokumentationen und INTERLIS)
+uri_ch | DOC | https://www.ur.ch/_doc/65253 | Geodatenmodell Nutzungsplanung Dokumentation
+uri_ch | DOC | https://rechtsbuch.ur.ch/api/de/versions/709/pdf_file | Verordnung ueber Geoinformation (RB 9.3431)
+bolzano_it | HUB | https://natur-raum.provinz.bz.it/de/geodienste-nutzen | Geodienste nutzen (Suedtirol, WMS/WFS/WMTS/CSW)
+bolzano_it | HUB | https://natur-raum.provinz.bz.it/de/gis-tools-und-dokumentation | GIS-Tools und Dokumentation
+bolzano_it | HUB | https://info-mapview.civis.bz.it/ | MapView Suedtirol Info (Geokatalog, Dienste)
+bolzano_it | HUB | https://data.civis.bz.it/de/dataset?organization=siag&tags=Geoservizio | Open Data Portal Suedtirol Geodienste
+bolzano_it | HUB | https://data.civis.bz.it/de/dataset/wfs-web-feature-service-per-la-trasmissione-download-di-dati-vettoriali | WFS Dienst Suedtirol (Beschreibung)
+bolzano_it | TERMS | https://natur-raum.provinz.bz.it/de/basemap-sudtirol | BaseMap Suedtirol (CC0 Nutzung)
+bolzano_it | TERMS | https://creativecommons.org/publicdomain/zero/1.0/deed.de | CC0 Standardlizenz Suedtirol Daten
+wien_at | TERMS | https://digitales.wien.gv.at/ogd-nutzungsbedingungen/ | OGD Nutzungsbedingungen Stadt Wien
+wien_at | HUB | https://digitales.wien.gv.at/open-data/geowebservices/ | GeoWebServices Wien
+wien_at | HUB | https://digitales.wien.gv.at/open-data/ | Open Government Data Wien
+wien_at | HUB | https://www.wien.gv.at/stadtplanung/geodatenviewer-ogd-daten-herunterladen | Geodatenviewer OGD-Daten Download
+igm_ec | HUB | https://www.geoportaligm.gob.ec/portal/index.php/descargas/documentos-tecnicos/ | Documentos Tecnicos IGM (Catalogo de objetos, PEM)
+igm_ec | HUB | https://www.geoportaligm.gob.ec/portal/index.php/normalizacion-tecnica/ | Normalizacion Tecnica IGM (especificaciones)
+igm_ec | HUB | https://www.geoportaligm.gob.ec/portal/index.php/descargas/descarga-de-manuales-tecnicos/ | Descarga de Manuales Tecnicos IGM
+igm_ec | HUB | https://www.geoportaligm.gob.ec/portal/index.php/descargas/cartografia-de-libre-acceso/registro/ | Cartografia de Libre Acceso (escala nacional)
+igm_ec | HUB | https://www.geoportaligm.gob.ec/normativa/recursos1k.html | Recursos Tecnicos Escala 1:1000
+igm_ec | DOC | https://www.geoportaligm.gob.ec/portal/?wpfb_dl=146 | El catalogo de objetos complemento de las especificaciones tecnicas
+igm_ec | DOC | https://www.geoportaligm.gob.ec/portal/wp-content/uploads/filebase/manuales_tecnicos/prodcart.pdf | Especificaciones tecnicas produccion cartografia 1:5000
+ign_ar | HUB | https://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/CapasSIG | Capas SIG IGN Argentina (catalogo objetos v2.0, metadatos)
+ign_ar | HUB | https://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/ServiciosOGC | Geoservicios OGC IGN Argentina
+ign_ar | HUB | https://www.ign.gob.ar/datos/index2.html | IGN Datos
+craig_fr | HUB | https://craig.fr/fr/contenu/361-flux-wmswfs | GeoFlux CRAIG flux WMS/WFS
+craig_fr | HUB | https://www.craig.fr/fr/contenu/1377-flux-tuile-wmswmtstms | Referentiels geographiques IGN (flux tuiles)
+craig_fr | HUB | https://ids.craig.fr/geocat/apps/search?serviceType=OGC:WFS | Catalogue de donnees CRAIG (geocat)
+craig_fr | HUB | https://www.craig.fr/services/donnees-altimetriques | Donnees altimetriques CRAIG
+zbgis_sk | HUB | https://www.skgeodesy.sk/gku/produkty-sluzby/na-stiahnutie/zbgis.html | ZBGIS na stiahnutie
+zbgis_sk | HUB | https://www.skgeodesy.sk/geoportal/zbgis/zbgis/udaje-zbgis/ | Udaje ZBGIS
+zbgis_sk | HUB | https://zbgis.skgeodesy.sk/geoportal/webhelp/Metainformacny_system_ZBGIS.html | Metainformacny system ZBGIS
+zbgis_sk | DOC | https://www.skgeodesy.sk/files/gku/produkty-sluzby/na-stiahnutie/navod_wms_wmts_qgis.pdf | Navod na pracu s WMS a WMTS v QGIS
+zbgis_sk | DOC | https://www.skgeodesy.sk/files/gku/produkty-sluzby/zbgis/technicka_sprava_ortofotomozaika_sr_2020-2022.pdf | Technicka sprava ortofotomozaika SR 2020-2022
+zbgis_sk | DOC | https://www.skgeodesy.sk/files/gku/o-ustave/referaty/2019/ipg_2019_produkty_a_sluzby_gku_text.pdf | Mapove podklady produkty a sluzby GKU 2019
+zbgis_sk | TERMS | https://www.geoportal.sk/files/podmienky_pouzivania_udajov.pdf | Podmienky pouzivania udajov (geoportal.sk)
+trentino_it | HUB | http://www.territorio.provincia.tn.it/ | Portale Geocartografico Trentino
+trentino_it | HUB | http://www.territorio.provincia.tn.it/portal/server.pt/community/interoperabilit%C3%A0_-_servizi_wms/821/guida_operativa_-_servizi_wms/23015 | Interoperabilita servizi WMS guida operativa
+trentino_it | TERMS | http://www.territorio.provincia.tn.it/portal/server.pt/community/carta_tecnica_provinciale/920/licenza_d'uso/255621 | Carta Tecnica Provinciale licenza d'uso
+trentino_it | TERMS | http://www.territorio.provincia.tn.it/portal/server.pt/community/lidar/847/licenza_d'uso/255622 | Lidar licenza d'uso
+trentino_it | HUB | http://www.territorio.provincia.tn.it/portal/server.pt/community/cartografia_di_base/260/cartografia_di_base/19024 | Cartografia di base
+trentino_it | HUB | http://www.territorio.provincia.tn.it/portal/server.pt/community/dbgp_e_geocatalogo/1101 | DBGP e Geocatalogo
+regione_piemonte | HUB | https://www.geoportale.piemonte.it/cms/16-bdtre | BDTRE Base Dati Territoriale di Riferimento degli Enti
+regione_piemonte | HUB | https://www.regione.piemonte.it/web/temi/ambiente-territorio/territorio/infrastruttura-geografica-cartografia/rilasciata-ledizione-2021-della-base-dati-territoriale-riferimento-degli-enti-bdtre-nuova-struttura | BDTRE edizione 2021 (struttura, istruzioni WFS)
+regione_piemonte | HUB | https://igr.piemonte.it/ | Infrastruttura geografica regionale IGR Piemonte
+regione_piemonte | HUB | https://www.geoportale.piemonte.it/geonetwork/srv/ita/catalog.search | Catalogo metadati Geoportale Piemonte
+regione_piemonte | TERMS | https://creativecommons.org/licenses/by/4.0/deed.it | CC BY 4.0 licenza contenuti IGR Piemonte
+kartverket_no | TERMS | https://www.kartverket.no/en/api-and-data/terms-of-use | Vilkar for bruk av Kartverkets opne data
+kartverket_no | DOC | https://www.kartverket.no/globalassets/geodataarbeid/dok-og-temadataarbeid/dok-godkjenningskriterier-2025-statlige-etater.pdf | Kriterier for godkjenning av data fra statlige etater 2025
+kartverket_no | DOC | https://register.geonorge.no/data/documents/veiledere_Leveranseveileder_v1_veileder-for-leveranser-i-norge-digitalt-0-71_.pdf | Veileder for leveranser Norge digitalt
+kartverket_no | HUB | https://register.geonorge.no/data/documents/rammeverksdokumentet_teknologisk-rammeverk-for-den-geografiske-infrastrukturen_v3_teknologiskrammeverk-v3_.html | Teknologisk rammeverk for den geografiske infrastrukturen v3
+kartverket_no | HUB | https://www.geonorge.no/Geodataarbeid/veiledere/Levere-kartdata/ | Levere kartdata (veileder)
+kartverket_no | HUB | https://kartkatalog.geonorge.no/metadata/kartdata-wms/640297dc-0fbf-49c1-9266-1f82ac545260 | Kartdata WMS Kartkatalogen
+vda_it | HUB | https://geoportale.regione.vda.it/informazioni/open-data/ | Open Data Geoportale SCT VdA
+vda_it | HUB | https://geoportale.regione.vda.it/download/ | Download cartografie Geoportale SCT (licenza per prodotto)
+vda_it | HUB | https://geoportale.regione.vda.it/informazioni/dbt/ | Database Geotopografici
+vda_it | HUB | https://geoportale.regione.vda.it/dati-nuovi/ | Dati Geoportale SCT
+vda_it | DOC | https://metadati.partout.it/metadata_documents/DGR_899_2014.pdf | DGR 899/2014 linee guida open data VdA
+vda_it | TERMS | https://creativecommons.org/publicdomain/zero/1.0/deed.it | CC0 licenza dati VdA
+vda_it | TERMS | https://creativecommons.org/licenses/by/4.0/deed.it | CC BY 4.0 licenza dati VdA
+vda_it | HUB | https://catastosentieri.regione.vda.it/interoperabilita/ | Interoperabilita catasto sentieri
+inrae_avalanches | HUB | https://www.avalanches.fr/clpa-presentation/ | CLPA presentation
+inrae_avalanches | HUB | https://www.avalanches.fr/elementor-1256/ | CLPA donnees (vectorielles, metadonnees)
+inrae_avalanches | DOC | https://anena.org/wp-content/uploads/2022/11/CLPA-Guide-elus-2004.pdf | CLPA guide pour les elus 2004
+inrae_avalanches | HUB | https://www.data.gouv.fr/datasets/carte-de-localisation-des-phenomenes-davalanche | Carte de localisation des phenomenes d'avalanche (data.gouv.fr)
+inrae_avalanches | HUB | https://hal.inrae.fr/view/index/identifiant/hal-00528259 | CLPA enjeux et perspectives (HAL)
+geodienste_ch | TERMS | https://geodienste.ch/terms-of-use | Betriebsbestimmungen geodienste.ch
+geodienste_ch | HUB | https://geodienste.ch/services | Angebotsuebersicht geodienste.ch
+geodienste_ch | HUB | https://geodienste.ch/versions_overview | Versionsuebersicht geodienste.ch
+geodienste_ch | HUB | https://geodienste.ch/api-docs | API geodienste.ch
+geodienste_ch | HUB | https://www.geodienste.ch/services/av/info | Spezifikationen Amtliche Vermessung geodienste.ch
+geodienste_ch | HUB | https://geodienste.ch/services/richtplaene/info | Spezifikationen Richtplaene geodienste.ch
+geodienste_ch | HUB | https://kgk-cgc.atlassian.net/wiki/external/MjVjMzM5YzVjOTljNDRjOTg4ZWViOWYwMGMwNGY0MTc | FAQ geodienste.ch
+geodienste_ch | HUB | https://www.ech.ch/de/standards/60396 | eCH-0056 Anwendungsprofil Geodienste
+idechile_cl | HUB | https://ide.cl/index.php/que-hacemos/documentos-tecnicos | Documentos Tecnicos IDE Chile
+idechile_cl | HUB | https://www.ide.cl/index.php/que-hacemos/normas-y-estandares | Normas y estandares IDE Chile
+idechile_cl | HUB | https://www.ide.cl/index.php/component/content/article/especificacion-de-productos-2023?catid=30&Itemid=101 | Especificacion de Productos 2023
+idechile_cl | DOC | https://www.ide.cl/images/documentos-tecnicos/recomendacion-tecnica_WMS_v_3-IDE-Chile.pdf | Recomendacion tecnica WMS v3
+idechile_cl | DOC | https://c.ide.cl/images/documentos-tecnicos/Metadatos_IG_23092025.pdf | Recomendacion metadatos IG 2025
+idechile_cl | DOC | http://beta2.ide.cl/images/documentos-tecnicos/recomendacion-tecnica-Normas-ISO-TC-211.pdf | Recomendacion tecnica normas ISO/TC 211
+ldbv_by | TERMS | https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html | OpenData Nutzungsbedingungen Bayern
+ldbv_by | TERMS | https://www.ldbv.bayern.de/mam/ldbv/dateien/nutzungsbedingungen_daten.pdf | Nutzungsbedingungen Daten BVV
+ldbv_by | TERMS | https://www.ldbv.bayern.de/mam/ldbv/dateien/nutzungsbedingungen_viewing.pdf | Nutzungsbedingungen Viewing BVV
+ldbv_by | TERMS | https://www.ldbv.bayern.de/produkte/nutzungsrechte_kosten/nutzungsrechte.html | Nutzungsrechte LDBV
+ldbv_by | HUB | https://www.ldbv.bayern.de/produkte/dienste/geodatendienste.html | Geodatendienste LDBV
+ldbv_by | HUB | https://www.geodaten.bayern.de/odd/m/3/html/faq.html | OpenData FAQ Bayern
+ldbv_by | HUB | https://www.geodaten.bayern.de/odd/m/3/html/datenhinweise/datenhinweise_webvektor.html | Datenhinweise Webkarte Vektor Bayern
+ldbv_by | HUB | https://www.ldbv.bayern.de/produkte/karten/wmtsgeobasisdaten.html | WMTS Geobasisdaten Bayern
+euskadi_es | HUB | https://www.geo.euskadi.eus/servicios-estandar/webgeo00-content/es/ | Servicios Estandar geoEuskadi
+euskadi_es | HUB | https://geo.euskadi.eus/s69-geoser/es/contenidos/informacion/servicios_estandares/es_81/servicios_estandares.html | Servicios Estandar contenido
+euskadi_es | HUB | https://www.geo.euskadi.eus/webgeo00-dataset/es/contenidos/ds_geograficos/md_ideeu_wms_cartografia/es_def/index.shtml | WMS cartografia base CAPV (ficha, licencia)
+euskadi_es | HUB | https://www.geo.euskadi.eus/geograficos/servicio-de-visualizacion-de-ortofotografias-de-la-comunidad-autonoma-del-pais-vasco/webgeo00-catalog/es/ | WMS ortofotografias CAPV (ficha)
+ign_es | DOC | https://www.idee.es/resources/documentos/GuiaInsercionWMS.pdf | Guia de uso servicios WMS y WMTS IDEE
+ign_es | DOC | https://www.idee.es/resources/documentos/RD_wms_v1_3.pdf | Servicio de visualizacion WMS 1.3.0
+ign_es | DOC | https://www.idee.es/resources/documentos/Cartociudad/CartoCiudad_Especificaciones.pdf | CartoCiudad especificaciones
+ign_es | DOC | https://www.idee.es/resources/documentos/Cartociudad/CartoCiudad_ServiciosWeb.pdf | CartoCiudad servicios web
+ign_es | DOC | https://www.idee.es/resources/presentaciones/JIIDE14/20141106/WFS_CNIG_presentacion.pdf | Publicacion servicios WFS INSPIRE en el CNIG
+ign_es | HUB | https://plataforma.idee.es/en/2-publicar-servicios | Plataforma IDEE publicar servicios
+ign_es | HUB | https://centrodedescargas.cnig.es/CentroDescargas/catalogo.do?Serie=CAANE | Centro de Descargas CNIG (licencia CC BY 4.0)
+exea_bg | HUB | https://test.eea.government.bg/inf-systems | Informacionni sistemi s onlain dostap IAOS (test site)
+energia_cl | HUB | https://energia.gob.cl/servicios-online/exploradores | Exploradores de Energia (seccion documentos)
+energia_cl | HUB | https://energia.gob.cl/servicios-online/exploradores-de-energia | Exploradores de Energia
+energia_cl | DOC | https://eolico.minenergia.cl/downloads/docsEolicoV2018.pdf | Explorador Eolico 2018 descripcion y guia de uso
+energia_cl | DOC | https://energia.gob.cl/sites/default/files/documentos/mine-2021_identificacion_y_cuantificacion_de_potenciales_de_energias_renovables_v2.pdf | Identificacion y cuantificacion de potenciales de energias renovables 2021
+energia_cl | HUB | https://atencionciudadana.minenergia.cl/tramites/informacion/15 | Acceso al Visor de Capas de la IDE Energia
+energia_cl | HUB | https://api.minenergia.cl/ | API Energias Renovables
+ooe_at | TERMS | https://www.doris.at/service/nutzungsbedingungen.aspx | DORIS interMAP Nutzungsbedingungen
+ooe_at | HUB | https://www.doris.at/download/download.aspx | DORIS interMAP Download (CC BY 4.0)
+ooe_at | HUB | https://www.doris.at/service/inspire.aspx | DORIS interMAP INSPIRE
+ooe_at | HUB | https://www.land-oberoesterreich.gv.at/opendata.htm | Land Oberoesterreich Open Data
+ooe_at | HUB | https://www.land-oberoesterreich.gv.at/12132.htm | Landkarten (Datendokumentation)
+ooe_at | HUB | https://metadaten.doris.at/geoportal_extern/catalog/search/resource/details.page?uuid=%7BC37B02D1-501F-4001-8F67-891094A4CB7B%7D | DORIS-Geodatenkatalog (Beispiel DGM)
+lechner_hu | HUB | https://lechnerkozpont.hu/oldal/geodeziai-wms-es-wmts-szolgaltatas | Geodeziai WMS es WMTS szolgaltatas
+lechner_hu | TERMS | https://lechnerkozpont.hu/sites/default/files/pic/oldal/teradatok/wms_aszf_2862.pdf | WMS/WMTS Altalanos Szerzodesi Feltetelek (2020)
+lechner_hu | TERMS | https://lechnerkozpont.hu/sites/default/files/doc/ltk-09553-2-2025_alairt.pdf | WMS/WMTS ASZF 2025
+lechner_hu | DOC | https://lechnerkozpont.hu/data/sites/default/files/doc/teradatok/wms_arak.pdf | WMS arak (price table)
+lechner_hu | HUB | https://data.lechnerkozpont.hu/ | Lechner adatkatalogus temakorok
+lechner_hu | HUB | http://api.lechnerkozpont.hu/ | Lechner Opendata
+nve_no | DOC | https://gis3.nve.no/metadata/produktark/Aktsomhetskart_for_sn%C3%B8skred.pdf | Produktark Aktsomhetskart for snoskred
+nve_no | DOC | https://gis3.nve.no/metadata/produktark/produktark_AktsomhetskartSnoskred.pdf | Produktark Aktsomhetskart snoskred (NVE)
+nve_no | DOC | https://publikasjoner.nve.no/eksternrapport/2023/eksternrapport2023_24.pdf | NGI Nye aktsomhetskart for snoskred i Norge (rapport 24/2023)
+nve_no | HUB | https://gis3.nve.no/metadata/tema/SkredSnoSteinAktsomhet_AktsomhetOmr.html | NVE Metadata tema AktsomhetOmr
+nve_no | HUB | https://www.nve.no/karttjenester/ | Karttjenester NVE
+nve_no | HUB | https://nve.no/karttjenester/kartdata | Kartdata NVE (NLOD)
+itacyl_es | HUB | https://www.atlas.itacyl.es/en/serviciosogc | Servicios OGC Atlas agroclimatico ITACyL
+itacyl_es | HUB | https://suelos.itacyl.es/en/mapas | Portal de Suelos mapas (WMS/WFS/WCS)
+itacyl_es | HUB | https://www.itacyl.es/agro-y-geo-tecnologia/descarga-datos-geograficos/fotografia-aerea | Descarga datos geograficos fotografia aerea
+itacyl_es | HUB | https://idecyl.jcyl.es/geonetwork/srv/api/records/spagobcylwmsindenefosren | IDECyL ficha WMS (plantilla datos abiertos Junta)
+agkk_bg | HUB | https://kais.cadastre.bg/bg/Services/Info?id=4da5081c-1c86-4233-9fa5-0237a2afad13&applicationType=fc5c1281-a795-4cd1-9c2f-75e792923cd0 | Usluga 8002 dostap do kadastralni danni chrez WMS
+agkk_bg | TERMS | https://www.cadastre.bg/obshti-usloviya-za-polzvane-na-saita | Obshti usloviya za polzvane na saita AGKK
+agkk_bg | DOC | https://www.cadastre.bg/sites/default/files/documents/regulation/rd-02-20-525012019.pdf | Naredba RD-02-20-5 2016 sadarzhanie kadastralna karta
+agkk_bg | DOC | https://www.cadastre.bg/sites/default/files/documents/regulation/Naredba3KKR_2011/naredba_3_kkr_2011_cadastre.pdf | Naredba 3 2005 sadarzhanie sazdavane KKKR
+agkk_bg | HUB | https://www.cadastre.bg/naredba-za-usloviyata-i-reda-za-sazdavane-poddarzhane-informatsionnite-sistemi-na-kadastara | Naredba za usloviyata i reda informacionni sistemi kadastar
+vorarlberg_at | HUB | https://vorarlberg.at/-/geodaten-des-vorarlberger-geografischen-informationssystems-vogis-nutzen | Geodaten VoGIS nutzen (CC BY 4.0)
+vorarlberg_at | HUB | https://vogis.cnv.at/geonetwork/srv/api/records/0290280a-bd65-4934-adff-6e522306f64b | VOGIS Metadaten Landesflaeche (WMS/WFS)
+vorarlberg_at | TERMS | https://data.vorarlberg.gv.at/ogd/nutzungsbedingungen | OGD Nutzungsbedingungen Vorarlberg
+piemonte_arpa | HUB | https://webgis.arpa.piemonte.it/geoportale/index.php/servizi-geoportale/wms-wfs | Geoportale Arpa Piemonte servizi WMS WFS
+piemonte_arpa | HUB | https://webgis.arpa.piemonte.it/geoportale/index.php/tematiche/aria | Geoportale Arpa Piemonte tematiche
+piemonte_arpa | DOC | https://www.arpa.piemonte.it/media/2669 | Arpa Piemonte documento (media 2669)
+valais_ch | DOC | https://www.vs.ch/documents/17311/1697482/geodienste_visualisation_fr/1a929aaf-96f5-4412-a2a8-3e652a461e01 | Procedure serveur d'agregation geodienste.ch
+valais_ch | HUB | https://www.geocat.ch/geonetwork/srv/api/records/c885c51c-a7c3-4cf7-8cab-13281b8aca09/formatters/vs_full_fr?language=fre | Catalogue de metadonnees Canton du Valais
+valais_ch | HUB | https://lex.vs.ch/app/fr/texts_of_law/211.700 | Ordonnance sur la geoinformation VS
+valais_ch | HUB | https://lex.vs.ch/app/fr/texts_of_law/211.7 | Loi d'application geoinformation VS
+bkg_de | TERMS | https://sg.geodatenzentrum.de/web_public/gdz/lizenz/nutzungsbedingungen_bundesnutzer.pdf | Nutzungsbedingungen Bundesnutzer (BKG GDZ)
+bkg_de | TERMS | https://sg.geodatenzentrum.de/web_public/gdz/lizenz/musterlizenz_bund.pdf | Musterlizenz Bund (BKG GDZ)
+bkg_de | TERMS | https://sg.geodatenzentrum.de/web_public/gdz/lizenz/musterlizenz_offline.pdf | Musterlizenz Offline (BKG GDZ)
+bkg_de | HUB | https://gdz.bkg.bund.de/ | Geodatenzentrum BKG
+bkg_de | HUB | https://mis.bkg.bund.de/freitextsuche | BKG Metainformationssystem MIS
+bkg_de | HUB | https://gdz.bkg.bund.de/index.php/default/open-data/wfs-digitales-landschaftsmodell-1-1-000-000-wfs-dlm1000.html | WFS DLM1000 (Dienstseite mit Dokumentation)
+lfu_by | TERMS | https://www.lfu.bayern.de/umweltdaten/kartendienste/umweltatlas/nutzungsbedingungen/index.htm | Nutzungsbedingungen UmweltAtlas Bayern
+lfu_by | HUB | https://www.lfu.bayern.de/umweltdaten/kartendienste/index.htm | Online Kartendienste LfU Bayern
+lfu_by | HUB | https://www.lfu.bayern.de/geologie/massenbewegungen_karten_daten/index.htm | Massenbewegungen Karten und Daten
+lfu_by | DOC | https://www.lfu.bayern.de/geologie/massenbewegungen_karten_daten/gefahrenhinweiskarten/doc/hinweise_geogefahren.pdf | Hinweise Gefahrenhinweiskarte Geogefahren
+lfu_by | HUB | https://www.lfu.bayern.de/umweltdaten/geodatendienste/index_detail.htm?id=271cc8ae-5c22-45c9-896c-d66eaadd0d1e&profil=WMS | Detailinformationen Geodatendienst (Beispiel WMS)
+lfu_by | HUB | https://www.lfu.bayern.de/boden/karten_daten/produkt_bestellinfos/index.htm | Produkt und Bestellinformationen Boden
+lfu_by | HUB | https://geoportal.bayern.de/geoportalbayern/seiten/dienste | Geoportal Bayern Dienste
+salzburg_at | HUB | https://www.salzburg.gv.at/themen/salzburg/sagis/sagis-downloadinfos | SAGIS Download-Informationen
+salzburg_at | HUB | https://www.salzburg.gv.at/themen/salzburg/sagis/geobasisdaten-und-geofachdaten | Geobasisdaten und Geofachdaten
+salzburg_at | HUB | https://www.salzburg.gv.at/salzburg_/Seiten/geodaten.aspx | SAGIS Geodaten
+salzburg_at | TERMS | https://www.salzburg.gv.at/haftung | Haftung und Copyright Land Salzburg
+salzburg_at | HUB | https://www.salzburg.gv.at/themen/salzburg/sagis/strukturaenderung | SAGIS Strukturaenderung
+salzburg_at | DOC | https://www.salzburg.gv.at/fileadmin/Dateien/Bauen-Wohnen/Planen/FWP_Schnittstelle-FINAL_2025-11_13.pdf | Raumplanung Datenschnittstelle Flaechenwidmungsplan
+cuzk_cz | HUB | https://geoportal.cuzk.cz/Default.aspx?mode=TextMeta&side=wms.verejne&text=WMS.verejne.uvod | Prohlizeci sluzby WMS uvod
+cuzk_cz | HUB | https://geoportal.cuzk.cz/Default.aspx?mode=TextMeta&side=sit.stah&metadataID=CZ-CUZK-WFS-ZABAGED&metadataXSL=metadata.sluzba&head_tab=sekce-03-gp&menu=331 | Stahovaci sluzba WFS ZABAGED polohopis
+cuzk_cz | HUB | https://geoportal.cuzk.cz/(S(e5jdog13uwd4ezvguvprq4hs))/Default.aspx?mode=TextMeta&metadataXSL=full&side=wms.verejne&metadataID=CZ-CUZK-WMS-ZABAGED-VRSTEVNICE | Prohlizeci sluzba WMS ZABAGED vrstevnice
+cuzk_cz | HUB | https://geoportal.cuzk.cz/(S(cv4ee1oi0yj3aqzi5d40dij2))/Default.aspx?menu=6&mode=TextMeta&side=about&text=about_FAQ | Geoportal CUZK FAQ
+cuzk_cz | HUB | https://geoportal.cuzk.cz/(S(ur0j2qtpc2p1mjq2sbrkwq1k))/Default.aspx?mode=TextMeta&side=wmts.uvod&text=wmts.uvod&head_tab=sekce-03-gp&menu=315 | Viewing services WMTS uvod
+basemap_at | HUB | https://basemap.at/en/ | basemap.at (licence, WMTS)
+basemap_at | DOC | https://cdn.basemap.at/basemapat-fact-sheet.pdf | basemap.at fact sheet
+basemap_at | DOC | https://cdn.basemap.at/voibos_handbuch_user.pdf | basemap.at VOIBOS Handbuch
+basemap_at | DOC | https://cdn.basemap.at/QGIS-Integration.pdf | basemap.at und OGD Webservices Integration in QGIS
+basemap_at | DOC | https://cdn.basemap.at/basemap.at%20und%20ViennaGIS%20WMTS_URL_Umstellung_2023.pdf | basemap.at und ViennaGIS WMTS URL Umstellung 2023
+basemap_at | HUB | https://www.geoland.at/site/geoservices.html | Nationwide geo services of geoland.at
+pdok_nl | HUB | https://www.pdok.nl/how-to-faq | PDOK How to & FAQ
+pdok_nl | HUB | https://www.pdok.nl/faq-ogc-api | PDOK FAQ OGC API
+pdok_nl | DOC | https://www.pdok.nl/documents/d/pdok/pdok_pdc_afnemers-oktober-2023-v1-1?download=false | PDOK Producten- en Diensten Catalogus afnemers 2023
+pdok_nl | DOC | https://www.pdok.nl/documents/d/pdok/pdok_pdc_aanbieders-27-juli-2023-v1-1-pdf | PDOK Producten- en Diensten Catalogus aanbieders 2023
+pdok_nl | HUB | https://www.pdok.nl/pdc-afnemers-van-data | PDC afnemers van data
+lombardia_it | HUB | https://www.geoportale.regione.lombardia.it/servizi-ogc | Servizi OGC Geoportale della Lombardia
+lombardia_it | HUB | https://www.geoportale.regione.lombardia.it/servizi | Servizi Geoportale della Lombardia
+lombardia_it | HUB | https://www.geoportale.regione.lombardia.it/ricerca | Ricerca / catalogo metadati Geoportale Lombardia
+iiap_pe | HUB | https://visores.iiap.gob.pe/inventarios/interoperabilidad.html | Inventarios de biodiversidad - Interoperabilidad
+iiap_pe | HUB | https://visores.iiap.gob.pe/publicaciones/interoperabilidad.html | Visor de publicaciones - Interoperabilidad
+iiap_pe | HUB | https://siamazonia.iiap.gob.pe/mapas-geograficos | SIAMAZONIA mapas geograficos
+iiap_pe | DOC | http://www.iiap.gob.pe/Archivos/publicaciones/DT013.pdf | IIAP documento tecnico DT013 (metadatos)
+oapn_es | HUB | https://www.miteco.gob.es/en/parques-nacionales-oapn/red-parques-nacionales/sig/wms.html | Servicios WMS Red de Parques Nacionales
+oapn_es | HUB | https://www.miteco.gob.es/en/parques-nacionales-oapn/red-parques-nacionales/sig/sig-descargas.html | Descarga de datos SIG Parques Nacionales
+oapn_es | HUB | https://www.miteco.gob.es/en/parques-nacionales-oapn/red-parques-nacionales/sig/parques-nacionales.html | Parques Nacionales limites y ZPP
+oapn_es | DOC | https://www.miteco.gob.es/content/dam/miteco/es/parques-nacionales-oapn/red-parques-nacionales/seguimiento/Metodologia_cartografia_2023.pdf | Documento definicion metodologica cartografia 2023
+slf_ch | TERMS | https://www.slf.ch/en/services-and-products/slf-data-service/ | SLF data service (CC BY 4.0)
+slf_ch | HUB | https://aws.slf.ch/api/bulletin/caaml | SLF Bulletin API (CAAML, licence note)
+slf_ch | HUB | https://www.slf.ch/en/avalanches/avalanches-and-avalanche-accidents/accident-data/ | SLF accident data
+slf_ch | HUB | https://www.envidat.ch/dataset/fatal-avalanche-accidents-switzerland-1995 | EnviDat fatal avalanche accidents dataset
+slf_ch | HUB | https://www.slf.ch/en/services-and-products/extracts-from-the-destructive-avalanche-database/ | Extracts from the destructive avalanche database
+geneve_ch | TERMS | https://sitg.ge.ch/ressources/conditions-utilisation-donnees | Conditions d'utilisation des donnees SITG
+geneve_ch | TERMS | https://sitg.ge.ch/actualites/nouvelles-conditions-dutilisation-des-donnees-du-sitg | Nouvelles conditions d'utilisation SITG
+geneve_ch | HUB | https://sitg.ge.ch/ | Catalogue SITG
+geneve_ch | DOC | https://media.sitg.ge.ch/sitg-migrator-ouverture-des-donnees-publiques-du-sitg-rapport-et-proposition-decision-v-1-1-6752dc21a7d60769538413.pdf | Open data SITG rapport et proposition de decision
+gugik_pl | HUB | https://www.geoportal.gov.pl/en/data/topographic-objects-database-bdot10k/ | Topographic Objects Database BDOT10k
+gugik_pl | HUB | http://www.gugik.gov.pl/projekty/gbdot/produkty | GBDOT produkty
+gugik_pl | HUB | https://www.geoportal.gov.pl/aktualnosci/dane-bdot10k-w-nowym-schemacie-gml/ | Dane BDOT10k w nowym schemacie GML
+gugik_pl | DOC | http://www.gugik.gov.pl/__data/assets/pdf_file/0018/214335/Zalacznik-2-do-OPZ-Podstawowe-Uslugi-Danych-Przestrzennych-Dla-Systemow-Informatycznych-Panstwa.pdf | Podstawowe uslugi danych przestrzennych (zalacznik OPZ)
+ktimatologio_gr | TERMS | https://www.ktimatologio.gr/oroi-xrisis | Oroi chrisis Ktimatologio
+ktimatologio_gr | HUB | https://www.ktimatologio.gr/maps | Ktimatologio maps
+ktimatologio_gr | HUB | https://support.ktimatologio.gr/kt-ui/page/service-view?cid=488fc1f9-9819-11ee-b9c6-000c2979c70f | Ypiresies Geopylis INSPIRE
+ktimatologio_gr | HUB | https://support.ktimatologio.gr/kt-ui/page/service-view?cid=48a24d26-9819-11ee-b9c6-000c2979c70f | Theasi orthofotografion (WMS)
+ktimatologio_gr | HUB | https://www.ktimatologio.gr/e-services/22 | Ktimatologio e-services 22
+ktimatologio_gr | HUB | http://gis.ktimanet.gr/wms/wmsopen/example.html | Ktimatologio WMS example
+stmk_at | HUB | https://data.steiermark.at/cms/ziel/95634672/DE/ | Schnittstellen Open Government Data Steiermark
+stmk_at | HUB | https://www.landesentwicklung.steiermark.at/cms/ziel/143660187/DE/ | Arbeitskarten, Dienste und Geodaten Download
+stmk_at | HUB | https://www.landesentwicklung.steiermark.at/cms/beitrag/12658379/144215490/ | GIS-Steiermark Landesentwicklung
+stmk_at | HUB | https://www.landesentwicklung.steiermark.at/cms/beitrag/12652215/141979661/ | GeoDaten Bestellung
+stmk_at | HUB | https://gis.stmk.gv.at/geoportal/catalog/search/resource/details.page?uuid=%7BD8D22DE8-23BE-4264-89B2-9E1A8AE452C8%7D | Geodatenkatalog GIS Stmk
+arso_si | TERMS | http://www.evode.gov.si/fileadmin/user_upload/Lidar_pogoji_uporabe.pdf | ARSO pogoji uporabe (LIDAR terms, CC BY 4.0)
+arso_si | TERMS | https://meteo.arso.gov.si/uploads/meteo/help/sl/copyright.html | ARSO meteo avtorske pravice / navajanje vira
+arso_si | HUB | https://podatki.gov.si/dataset/spletna-objektna-storitev-wfs-za-izdajanje-okoljskih-prostorskih-podatkov | ARSO WFS okoljski prostorski podatki (OPSI)
+arso_si | HUB | https://podatki.gov.si/dataset/spletna-objektna-storitev-wfs-za-izdajanje-okoljskih-prostorskih-podatkov/resource/b532a3c5-82b0-496c-a1fd-33a4bef89878 | Parametri WFS streznika ARSO
+arso_si | HUB | http://gis.arso.gov.si/geoportal/ | Atlas okolja / Geoportal ARSO
+arso_si | HUB | https://podatki.gov.si/publisher/agencija_republike_slovenije_za_okolje | ARSO podatki na OPSI
+gurs_si | HUB | https://www.e-prostor.gov.si/dostopi/javni-dostop/ | E-prostor javni dostop (pogoji uporabe)
+gurs_si | HUB | https://eprostor.gov.si/imps/srv/api/records/a1af8b13-2a5d-45d3-ae50-62069a2d2713 | Javni spletni servisi GURS WMS (metapodatki)
+gurs_si | HUB | https://eprostor.gov.si/imps/srv/api/records/8f427833-d5bf-49fd-ae9e-1106eb63e901 | Javni spletni servisi GURS WFS (metapodatki)
+gurs_si | HUB | https://eprostor.gov.si/imps/srv/api/records/6b84ac7e-39e6-483c-af03-3c5e97ca5d2e | Javni spletni servisi GURS WMTS (metapodatki)
+geonorge_no | HUB | https://www.geonorge.no/aktuelt/om-geonorge/slik-bruker-du-geonorge/bruke-tjenester-og-api-er/ | Bruke tjenester og API-er (Geonorge)
+geonorge_no | DOC | https://register.geonorge.no/data/documents/Veiledere_wfs-veileder_v2_veileder-wfs-20190704_.pdf | Veileder for Web Feature Service (WFS) v2
+geonorge_no | DOC | https://register.geonorge.no/data/documents/Veiledere_Metadataveileder_v4_veileder-for-etablering-av-metadata-i-norge-digitalt-1-3_.pdf | Metadataveileder v1.3
+geonorge_no | HUB | https://www.geonorge.no/Geodataarbeid/veiledere/ | Veiledere Geonorge
+geonorge_no | HUB | https://www.geonorge.no/kartdata/tilgang-og-passord/ | Tilgang og passord (lisenser)
+geonorge_no | HUB | https://register.geonorge.no/subregister/versjoner/nasjonale-standarder-og-veiledere/kartverket/veiledere/kartverket/wfs-veileder/2/no | WFS-veileder Geonorge Register
+tirol_at | DOC | https://gis.tirol.gv.at/statisch/AnleitungGeodatendienste.pdf | Anleitung zur Einbindung von Geodatendiensten
+tirol_at | TERMS | https://www.tirol.gv.at/fileadmin/applikationen/tiris/tiris-links/tiris_copyrights.pdf | tirisMaps Impressum Nutzungsbedingungen
+tirol_at | HUB | https://www.tirol.gv.at/statistik-budget/tiris/tiris-geodaten/ | tiris Geodaten
+tirol_at | HUB | https://www.tirol.gv.at/sicherheit/geoinformationen-karten/tirisnews/ | tirisNews
+tirol_at | HUB | https://www.tirol.gv.at/statistik-budget/tiris/anleitungsvideos/ | tiris Anleitungsvideos und FAQ
+bolzano_it | HUB | https://data.civis.bz.it/de/dataset/servizio-di-rappresentazione-e-consultazione-di-dati-territoriali-wms | Geodaten-Darstellungs- und Abfragedienst WMS (Open Data Portal Suedtirol)
+bolzano_it | HUB | https://natur-raum.provinz.bz.it/de/geobrowser-maps | GeoBrowser Maps Suedtirol
+bolzano_it | HUB | http://www.provinz.bz.it/informatik-digitalisierung/digitalisierung/open-data/geodatenaustausch.asp | Geodatenaustausch Suedtirol
+bolzano_it | HUB | https://www.provinz.bz.it/natur-umwelt/natur-raum/kartographie/download-und-webgis.asp | Kartographie Download und WebGIS
+fvg_it | DOC | https://www.regione.fvg.it/rafvg/export/sites/default/RAFVG/ambiente-territorio/allegati/CTRN5000_Classi_e_Simbologie.pdf | CTRN 1:5000 classi e simbologie
+exea_bg | HUB | https://inspire.egov.bg/ | INSPIRE Geoportal Bulgaria (national portal, AGKK)
+exea_bg | HUB | https://inspireportal.egov.bg/geonetwork/srv/eng/catalog.search | National spatial data portal catalogue Bulgaria
+exea_bg | HUB | https://inspire.egov.bg/bg/Home/FaqTabs | INSPIRE Bulgaria FAQ (conditions of access)
+craig_fr | HUB | https://www.craig.fr/services/geocat | GeoCat CRAIG
+craig_fr | HUB | https://www.craig.fr/fr/contenu/3635-les-differentes-formules-dabonnement | Les differentes formules d'abonnement CRAIG
+craig_fr | HUB | https://craig.fr/fr/type-de-donnee/17193-ign-donnees-moyenne-echelle | Referentiels geographiques IGN (donnees moyenne echelle)
+igm_ec | DOC | https://www.geoportaligm.gob.ec/portal/index.php/download/catalogo-de-objetos-igm-2025_v2-0/?wpdmdl=6086 | Catalogo de Objetos Geograficos IGM v2.0 (XLSX 2025)
+igm_ec | DOC | https://www.geoportaligm.gob.ec/portal/index.php/download/resolucion-nro-igm-igm-2026-0011-r/?wpdmdl=6090 | Resolucion IGM-IGM-2026-0011-R catalogo de objetos v2.0
+igm_ec | DOC | https://www.geoportaligm.gob.ec/portal/index.php/download/registro_oficial_catalogo_objetos_igm_v2-0/?wpdmdl=6095 | Registro Oficial 256 catalogo de objetos geograficos
+igm_ec | DOC | https://www.geoportaligm.gob.ec/portal/wp-content/uploads/2013/03/RESOLUCION-18.pdf | Catalogo de objetos IGM para Ecuador 2009 (Resolucion 18)
+igm_ec | DOC | https://www.geoportaligm.gob.ec/portal/index.php/download/memoria-tecnica-tamanos-minimos-multiescala-2025/?wpdmdl=6097 | Memoria tecnica tamanos de extraccion multiescala 2025
+igm_ec | DOC | https://www.geoportaligm.gob.ec/portal/index.php/download/resolucion-tamanos-minimos-igm-igm-2025-0092-r/?wpdmdl=6098 | Resolucion tamanos minimos IGM-IGM-2025-0092-R
+ign_ar | HUB | https://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/catalogo-de-objetos-geograficos | Catalogo de Objetos Geograficos IGN
+ign_ar | HUB | https://www.ign.gob.ar/NuestrasActividades/ProduccionCartografica/documentacion-tecnica | Documentacion tecnica Cartografia IGN
+ign_ar | HUB | https://www.ign.gob.ar/NuestrasActividades/InformacionGeoespacial/UnidadesTerritoriales/DocumentacionTecnica | Unidades territoriales documentacion tecnica
+ign_ar | HUB | https://www.ign.gob.ar/area-institucional/datos-abiertos | Datos Abiertos IGN
+ign_ar | HUB | https://www.ign.gob.ar/NuestrasActividades/Geodesia/ModeloDigitalElevaciones/Documentacion | Modelo Digital de Elevaciones documentacion
+uri_ch | HUB | http://www.geo.ur.ch/ | Geoportal Kanton Uri GEO.UR

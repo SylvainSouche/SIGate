@@ -71,7 +71,8 @@ CREATE TABLE service (
 CREATE TABLE layer (
   id INTEGER PRIMARY KEY, service_id INTEGER REFERENCES service(id),
   name TEXT, title TEXT, abstract TEXT, keywords TEXT, path TEXT,
-  crs TEXT, crs_count INTEGER, bbox TEXT, queryable INTEGER, styles INTEGER, metadata_url TEXT);
+  crs TEXT, crs_count INTEGER, bbox TEXT, queryable INTEGER, styles INTEGER, metadata_url TEXT,
+  props TEXT);                 -- JSON: scales, attribution, styles, dimensions, formats, ... (protocol dependent)
 CREATE TABLE discovered (
   id INTEGER PRIMARY KEY, source_key TEXT, entity_id INTEGER,
   kind TEXT,                   -- sibling-probe | directory-service | csw-probe | lead-probe | sibling-duplicate
@@ -86,6 +87,15 @@ CREATE VIRTUAL TABLE layer_fts USING fts5(
 CREATE VIRTUAL TABLE document_fts USING fts5(
   title, excerpt, content='document', content_rowid='id');
 CREATE INDEX layer_service ON layer(service_id);
+-- One row per layer with everything a future embeddings database would embed
+-- (and filter on): see catalog/README.md "Preparing the embeddings database".
+CREATE VIEW layer_doc AS
+SELECT l.id AS layer_id, s.protocol, s.source_key, e.country, e.organisation,
+       s.url AS service_url, s.title AS service_title,
+       l.name, l.title, l.path, l.abstract, l.keywords, l.bbox, l.crs, l.metadata_url,
+       s.abstract AS service_abstract, s.keywords AS service_keywords, l.props
+FROM layer l JOIN service s ON s.id=l.service_id JOIN entity e ON e.id=s.entity_id
+WHERE s.status='ok';
 CREATE INDEX service_source ON service(source_key);
 """
 
@@ -640,7 +650,7 @@ def main():
         )
         sid = cur.lastrowid
         con.executemany(
-            "INSERT INTO layer(service_id,name,title,abstract,keywords,path,crs,crs_count,bbox,queryable,styles,metadata_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO layer(service_id,name,title,abstract,keywords,path,crs,crs_count,bbox,queryable,styles,metadata_url,props) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             [
                 (
                     sid,
@@ -655,6 +665,7 @@ def main():
                     l["queryable"],
                     l["styles"],
                     l["metadata_url"],
+                    json.dumps(l["props"], ensure_ascii=False) if l.get("props") else "",
                 )
                 for l in r["layers"]
             ],

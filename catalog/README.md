@@ -53,3 +53,34 @@ WHERE status = 'ok' AND origin = 'seed' AND (fees <> '' OR access_constraints <>
 ```
 
 Drawbacks to keep in mind: a service that did not answer when built has no layers (its error is in `service.error`); bounding boxes are as the service declares them; ArcGIS layers carry only id and name (the directory does not list fields).
+
+## Preparing the embeddings database
+
+A second SQLite database, of layer embeddings, is planned (technique of
+[qgis-semantic-plugin-search](https://github.com/SylvainSouche/qgis-semantic-plugin-search):
+a compact static embedding model, vectors stored in SQLite, query embedded
+locally). Where and how the search works inside SIGate is not decided yet.
+What this catalog provides for it:
+
+- `layer_doc` view: one row per layer of every answering service, with the
+  text fields to embed (title, name, group path, abstract, keywords, service
+  title, abstract and keywords) and the fields to filter on (protocol, country,
+  organisation, bounding box, CRS, service address, metadata link).
+- `layer.props` (JSON, depends on the protocol): scale hints (`min_scale`,
+  `max_scale`, inherited down the WMS layer tree), `attribution`,
+  `dimensions` (time), `styles` (name, title), `legend_url`, `identifier`,
+  `data_url`, `lang` (only when the service states one) for WMS; `formats`,
+  `info_formats`, `tile_matrix_sets`, `styles`, `dimensions` for WMTS;
+  `default_crs`, `output_formats` for WFS; `geometry_type`, scales, parent
+  for ArcGIS; `categories`, `updated`, `rights`, `links` for Atom.
+
+Language: the text is in the language of the publisher (French, German,
+Italian, Slovenian, Spanish, ...). An English-only model such as
+`potion-base-8M` cannot embed it usefully, see `project-model` observation
+`obs-semantic-search-model-english` and proposal `ai-multilingual-static-model`.
+
+Metadata coverage at the last build (share of layers with an abstract / keywords):
+WMS 57 % / 62 %, WFS 66 % / 80 %, WMTS 94 % / 46 %, ArcGIS 12 % / 0 %.
+About 1,100 of the 16,600 layers have under 25 characters of title, abstract and
+keywords together; these need the linked metadata record (`metadata_url`, set for
+29 % of WMS and 32 % of WFS layers) or the service description to be searchable.

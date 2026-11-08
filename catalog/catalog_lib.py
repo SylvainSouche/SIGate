@@ -72,6 +72,21 @@ def href_of(el) -> str:
     return (el.text or "").strip()
 
 
+def lang_of(el) -> str:
+    """xml:lang / lang attribute of the element, if the service states one."""
+    if el is None:
+        return ""
+    for k, v in el.attrib.items():
+        if local(k) == "lang" and v:
+            return v.strip()
+    return ""
+
+
+def compact(d: Dict) -> Dict:
+    """Drop empty values so the stored JSON stays small."""
+    return {k: v for k, v in d.items() if v not in ("", None, [], {})}
+
+
 # ---------------------------------------------------------------- URL helpers
 
 
@@ -251,7 +266,7 @@ def parse_wms(root) -> Tuple[Dict, List[Dict]]:
     capability = child(root, "Capability")
     layers: List[Dict] = []
 
-    def walk(el, crs: List[str], bbox: str, path: List[str]):
+    def walk(el, crs: List[str], bbox: str, path: List[str], inh: Dict):
         own_crs = list(crs)
         for c in el:
             if local(c.tag) in ("CRS", "SRS") and c.text:
@@ -261,8 +276,26 @@ def parse_wms(root) -> Tuple[Dict, List[Dict]]:
         own_bbox = _bbox_wms(el) or bbox
         name = text_of(el, "Name")
         title = text_of(el, "Title")
+        # scale hints and attribution are inherited down the layer tree
+        att = child(el, "Attribution")
+        inh = dict(inh)
+        for key, tag in (("min_scale", "MinScaleDenominator"), ("max_scale", "MaxScaleDenominator")):
+            if text_of(el, tag):
+                inh[key] = text_of(el, tag)
+        if att is not None and text_of(att, "Title"):
+            inh["attribution"] = text_of(att, "Title")
         if name:
             md = child(el, "MetadataURL")
+            styles = children(el, "Style")
+            dims = [
+                f"{d.get('name', '')}:{(d.text or '').strip()[:60]}"
+                for d in children(el, "Dimension")
+            ]
+            legend = ""
+            for st in styles:
+                legend = href_of(child(st, "LegendURL")) if child(st, "LegendURL") is not None else ""
+                if legend:
+                    break
             layers.append(
                 {
                     "name": name,
@@ -275,14 +308,33 @@ def parse_wms(root) -> Tuple[Dict, List[Dict]]:
                     "queryable": 1 if el.get("queryable") in ("1", "true") else 0,
                     "styles": len(children(el, "Style")),
                     "metadata_url": href_of(md) if md is not None else "",
+                    "props": compact(
+                        {
+                            "min_scale": inh.get("min_scale", ""),
+                            "max_scale": inh.get("max_scale", ""),
+                            "attribution": inh.get("attribution", ""),
+                            "dimensions": dims,
+                            "styles": [
+                                (text_of(st, "Name"), text_of(st, "Title")) for st in styles
+                            ],
+                            "legend_url": legend,
+                            "opaque": el.get("opaque", ""),
+                            "identifier": text_of(el, "Identifier"),
+                            "data_url": href_of(child(el, "DataURL"))
+                            if child(el, "DataURL") is not None
+                            else "",
+                            "lang": lang_of(el),
+                            "child_layers": len(children(el, "Layer")),
+                        }
+                    ),
                 }
             )
         for sub in children(el, "Layer"):
-            walk(sub, own_crs, own_bbox, path + ([title] if title else []))
+            walk(sub, own_crs, own_bbox, path + ([title] if title else []), inh)
 
     if capability is not None:
         for top in children(capability, "Layer"):
-            walk(top, [], "", [])
+            walk(top, [], "", [], {})
     return meta, layers
 
 
@@ -314,6 +366,22 @@ def parse_wmts(root) -> Tuple[Dict, List[Dict]]:
                 text_of(x, "TileMatrixSet") for x in children(l, "TileMatrixSetLink")
             ]
             md = child(l, "MetadataURL")
+            wmts_props = compact(
+                {
+                    "formats": [(f.text or "").strip() for f in children(l, "Format")],
+                    "info_formats": [(f.text or "").strip() for f in children(l, "InfoFormat")],
+                    "styles": [
+                        (text_of(st, "Identifier"), text_of(st, "Title"))
+                        for st in children(l, "Style")
+                    ],
+                    "dimensions": [
+                        f"{text_of(d, 'Identifier')}:{text_of(d, 'Default')}"
+                        for d in children(l, "Dimension")
+                    ],
+                    "tile_matrix_sets": tms,
+                    "lang": lang_of(l),
+                }
+            )
             layers.append(
                 {
                     "name": text_of(l, "Identifier"),
@@ -326,6 +394,7 @@ def parse_wmts(root) -> Tuple[Dict, List[Dict]]:
                     "queryable": 0,
                     "styles": len(children(l, "Style")),
                     "metadata_url": href_of(md) if md is not None else "",
+                    "props": wmts_props,
                 }
             )
     return meta, layers
@@ -374,6 +443,18 @@ def parse_wfs(root) -> Tuple[Dict, List[Dict]]:
                 if local(c.tag) in ("OtherCRS", "OtherSRS")
             ]
             md = child(ft, "MetadataURL")
+            wfs_props = compact(
+                {
+                    "default_crs": crs[0],
+                    "output_formats": [
+                        (f.text or "").strip()
+                        for o in children(ft, "OutputFormats")
+                        for f in o
+                        if f.text
+                    ],
+                    "lang": lang_of(ft),
+                }
+            )
             layers.append(
                 {
                     "name": text_of(ft, "Name"),
@@ -386,6 +467,7 @@ def parse_wfs(root) -> Tuple[Dict, List[Dict]]:
                     "queryable": 1,
                     "styles": 0,
                     "metadata_url": href_of(md) if md is not None else "",
+                    "props": wfs_props,
                 }
             )
     return meta, layers
@@ -452,6 +534,18 @@ def parse_arcgis(data: dict) -> Tuple[Dict, List[Dict]]:
                 "queryable": 0 if is_group else 1,
                 "styles": 0,
                 "metadata_url": "",
+                "props": compact(
+                    {
+                        "arcgis_id": l.get("id"),
+                        "parent_id": l.get("parentLayerId")
+                        if l.get("parentLayerId", -1) != -1
+                        else "",
+                        "min_scale": l.get("minScale") or "",
+                        "max_scale": l.get("maxScale") or "",
+                        "default_visibility": l.get("defaultVisibility"),
+                        "geometry_type": l.get("geometryType", ""),
+                    }
+                ),
             }
         )
     return meta, layers
@@ -489,6 +583,22 @@ def parse_atom(root) -> Tuple[Dict, List[Dict]]:
                 "queryable": 0,
                 "styles": 0,
                 "metadata_url": "",
+                "props": compact(
+                    {
+                        "categories": [
+                            c.get("label") or c.get("term") or ""
+                            for c in children(e, "category")
+                        ],
+                        "updated": text_of(e, "updated"),
+                        "rights": text_of(e, "rights"),
+                        "links": [
+                            f"{l.get('rel', '')}|{l.get('type', '')}"
+                            for l in children(e, "link")
+                        ][:6],
+                        "polygon": deep_text(e, "polygon")[:120],
+                        "lang": lang_of(e),
+                    }
+                ),
             }
         )
     return meta, layers

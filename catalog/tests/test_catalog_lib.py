@@ -143,3 +143,30 @@ def test_arcgis_directory_root_is_found_for_rest_and_service_urls():
         == "https://h.test/server/rest/services"
     )
     assert f("https://h.test/geoserver/ows") is None
+
+
+WMS_RICH = b"""<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms" xmlns:xlink="http://www.w3.org/1999/xlink">
+<Service><Name>WMS</Name><Title>Rich</Title></Service>
+<Capability><Layer><Title>Root</Title>
+<Attribution><Title>Agency (c) 2026</Title></Attribution>
+<MaxScaleDenominator>50000</MaxScaleDenominator>
+<Layer><Name>slope</Name><Title>Slope</Title><MinScaleDenominator>1000</MinScaleDenominator>
+<Dimension name="time" units="ISO8601">2020,2024</Dimension>
+<Style><Name>deg</Name><Title>Degrees</Title><LegendURL><OnlineResource xlink:href="http://x.test/legend.png"/></LegendURL></Style>
+</Layer></Layer></Capability></WMS_Capabilities>"""
+
+
+def test_parse_wms_collects_inherited_scale_hints_attribution_styles_and_dimensions():
+    _, layers = lib.parse_wms(ET.fromstring(WMS_RICH))
+    props = layers[0]["props"]
+    assert props["min_scale"] == "1000" and props["max_scale"] == "50000"
+    assert props["attribution"] == "Agency (c) 2026"
+    assert props["dimensions"] == ["time:2020,2024"]
+    assert props["styles"] == [("deg", "Degrees")]
+    assert props["legend_url"] == "http://x.test/legend.png"
+
+
+def test_parse_wmts_collects_tile_matrix_sets_and_styles():
+    _, layers = lib.parse_wmts(ET.fromstring(WMTS_NO_PROVIDER))
+    assert layers[0]["props"]["tile_matrix_sets"] == ["EPSG:3857"]
+    assert layers[0]["props"]["styles"] == [("default", "")]
