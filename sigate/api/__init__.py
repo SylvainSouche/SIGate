@@ -16,12 +16,14 @@ from .errors import (
     ServiceError,
     SigateError,
 )
+from .features import FeaturePage
 from .models import API_VERSION, Connection, LayerEntry, SessionInfo
 
 __all__ = [
     "API_VERSION",
     "Connection",
     "ConnectionNotFound",
+    "FeaturePage",
     "LayerEntry",
     "ProtocolNotSupported",
     "ReadOnlyConnection",

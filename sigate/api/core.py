@@ -24,7 +24,15 @@ from typing import Callable, Dict, List, Optional
 from ..gateways import wmts_wms
 from ..sources.store import AuthConfig, GatewayConfig
 from .connections import ConnectionRegistry, _fold
+from . import rows as _rows
 from .errors import ProtocolNotSupported
+from .features import (
+    DEFAULT_PAGE_SIZE,
+    FeaturePage,
+    all_rows,
+    count_features,
+    query_page,
+)
 from .layers import FetchFunction, default_fetch_for, list_layers
 from .models import API_VERSION, Connection, LayerEntry, SessionInfo
 
@@ -72,6 +80,64 @@ class Session:
             if layer.name == name:
                 return layer
         raise KeyError(name)
+
+    # ----------------------------------------------------------- features
+
+    def features(
+        self,
+        layer_name: str,
+        filter: Optional[str] = None,
+        start_index: int = 0,
+        page_size: int = DEFAULT_PAGE_SIZE,
+    ) -> FeaturePage:
+        """One page of attribute rows of a WFS or ArcGIS layer. `filter` is a
+        CQL expression for WFS, a SQL where clause for ArcGIS."""
+        return query_page(
+            self.connection,
+            self._gateway,
+            self.layer(layer_name),
+            self._api._fetch_for(self._gateway),
+            filter,
+            start_index,
+            page_size,
+        )
+
+    def feature_count(self, layer_name: str, filter: Optional[str] = None):
+        """The number of features, or None when the server cannot say."""
+        return count_features(
+            self.connection,
+            self._gateway,
+            self.layer(layer_name),
+            self._api._fetch_for(self._gateway),
+            filter,
+        )
+
+    def all_features(
+        self,
+        layer_name: str,
+        filter: Optional[str] = None,
+        page_size: int = DEFAULT_PAGE_SIZE,
+        max_pages: Optional[int] = None,
+        progress: Optional[Callable[[int], None]] = None,
+    ):
+        """Every row of a layer: (fieldnames, rows)."""
+        return all_rows(
+            self.connection,
+            self._gateway,
+            self.layer(layer_name),
+            self._api._fetch_for(self._gateway),
+            filter,
+            page_size,
+            max_pages,
+            progress,
+        )
+
+    @staticmethod
+    def download_items(rows, source_name: str, layer_name=None, fields=None):
+        """Download items for the rows that carry file links (see api.rows)."""
+        return _rows.build_download_items_from_rows(
+            rows, source_name, layer_name, fields
+        )
 
     def info(self) -> SessionInfo:
         layers = self.layers()

@@ -68,7 +68,42 @@ SEED = [
 ]
 
 
+WFS_HITS = b"""<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0"
+ numberMatched="3" numberReturned="0"/>"""
+WFS_CSV = b"FID,cleabs,name,url_mnt\nf1,A1,One,https://x.test/a.laz\nf2,A2,Two,\n"
+ARCGIS_LAYER = json.dumps(
+    {
+        "id": 1,
+        "name": "Documented",
+        "geometryType": "esriGeometryPolygon",
+        "fields": [
+            {"name": "OBJECTID", "type": "esriFieldTypeOID"},
+            {"name": "NAME", "type": "esriFieldTypeString"},
+        ],
+        "objectIdField": "OBJECTID",
+    }
+).encode()
+ARCGIS_ROWS = json.dumps(
+    {
+        "features": [
+            {"attributes": {"OBJECTID": 1, "NAME": "Couloir A"}},
+            {"attributes": {"OBJECTID": 2, "NAME": "Couloir B"}},
+        ],
+        "exceededTransferLimit": False,
+    }
+).encode()
+
+
 def fake_fetch(url):
+    low = url.lower()
+    if "arcgis" in low and "/query" in low:
+        return ARCGIS_ROWS
+    if "arcgis" in low and "/1?" in low:
+        return ARCGIS_LAYER
+    if "getfeature" in low and "hits" in low:
+        return WFS_HITS
+    if "getfeature" in low:
+        return WFS_CSV
     if "arcgis" in url:
         return ARCGIS
     if "wfs" in url:
@@ -217,3 +252,32 @@ def test_the_api_package_imports_neither_qgis_nor_qt():
                 path.name,
                 names,
             )
+
+
+def test_wfs_feature_pages_count_and_download_links(api):
+    session = api.connect("demo_fr:wfs:0")
+    page = session.features("ns:roads", page_size=2)
+    assert page.fieldnames == ("FID", "cleabs", "name", "url_mnt")
+    assert [r["cleabs"] for r in page.rows] == ["A1", "A2"]
+    assert page.has_more  # a full page: there may be more
+    assert session.feature_count("ns:roads") == 3
+    assert session.feature_count("ns:roads", filter="name = 'One'") is None
+    items = session.download_items(page.rows, "Demo Agency (France)", "roads")
+    assert [i.url for i in items] == ["https://x.test/a.laz"]
+
+
+def test_arcgis_feature_pages(api):
+    session = api.connect("demo_fr:arcgis_rest:0")
+    page = session.features("1")
+    assert [r["NAME"] for r in page.rows] == ["Couloir A", "Couloir B"]
+    assert not page.has_more and page.format == "json"
+    names, rows = session.all_features("1")
+    assert len(rows) == 2 and "NAME" in names
+
+
+def test_features_of_an_unsupported_protocol_raise(api):
+    from sigate.api import ProtocolNotSupported
+
+    session = api.connect("demo_fr:wmts_wms:0")
+    with pytest.raises((ProtocolNotSupported, KeyError)):
+        session.features("slope")
