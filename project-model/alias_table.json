@@ -41,6 +41,18 @@
     "status": "proposed",
     "type": "ai"
   },
+  "ai-multilingual-static-model": {
+    "active": true,
+    "id": "0f87-6aef-3b86-12e6",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-mvc-phases": {
+    "active": true,
+    "id": "0f87-6af0-cebb-482d",
+    "status": "proposed",
+    "type": "ai"
+  },
   "ai-no-geometry-in-grid": {
     "active": true,
     "id": "0f87-6aee-df66-7777",
@@ -57,6 +69,24 @@
     "active": true,
     "id": "0f87-6aee-e470-5f6a",
     "status": "accepted",
+    "type": "ai"
+  },
+  "ai-terminology-sources-and-review": {
+    "active": true,
+    "id": "0f87-6aef-3dc2-6da6",
+    "status": "proposed",
+    "type": "ai"
+  },
+  "ai-translation-model-mt-mode": {
+    "active": false,
+    "id": "0f87-6aef-44c7-f65f",
+    "status": "superseded",
+    "type": "ai"
+  },
+  "ai-translation-model-mt-mode-v2": {
+    "active": true,
+    "id": "0f87-6aef-452d-c38d",
+    "status": "proposed",
     "type": "ai"
   },
   "asm-slf-wmts-usable": {
@@ -125,6 +155,24 @@
     "status": "recorded",
     "type": "dec"
   },
+  "dec-embeddings-db-prepare": {
+    "active": true,
+    "id": "0f87-6aef-3b86-c6d8",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-embeddings-server-side": {
+    "active": true,
+    "id": "0f87-6aef-3cc2-1ead",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-five-language-layer-descriptions": {
+    "active": true,
+    "id": "0f87-6aef-3dc1-de08",
+    "status": "recorded",
+    "type": "dec"
+  },
   "dec-layer-groups": {
     "active": true,
     "id": "0f87-6aee-df1a-bae2",
@@ -134,6 +182,18 @@
   "dec-links-by-value": {
     "active": true,
     "id": "0f87-6aee-df1b-efa7",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-model-licence-covers-model-not-output": {
+    "active": true,
+    "id": "0f87-6aef-452d-97ec",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-mvc-api": {
+    "active": true,
+    "id": "0f87-6af0-cebb-2be4",
     "status": "recorded",
     "type": "dec"
   },
@@ -200,6 +260,12 @@
   "dec-spec-refresh": {
     "active": true,
     "id": "0f87-6aee-dfc2-afd7",
+    "status": "recorded",
+    "type": "dec"
+  },
+  "dec-translation-needs-context": {
+    "active": true,
+    "id": "0f87-6af0-36e7-0063",
     "status": "recorded",
     "type": "dec"
   },
@@ -284,6 +350,12 @@
   "impl-service-catalog": {
     "active": true,
     "id": "0f87-6aef-0ac0-b546",
+    "status": "asserted",
+    "type": "impl"
+  },
+  "impl-sigate-api-v1": {
+    "active": true,
+    "id": "0f87-6af0-cebb-e0c5",
     "status": "asserted",
     "type": "impl"
   },
@@ -401,6 +473,12 @@
     "status": "recorded",
     "type": "obs"
   },
+  "obs-semantic-search-model-english": {
+    "active": true,
+    "id": "0f87-6aef-3b6f-1578",
+    "status": "recorded",
+    "type": "obs"
+  },
   "obs-stale-spec": {
     "active": true,
     "id": "0f87-6aee-df65-aa39",
@@ -416,6 +494,12 @@
   "obs-tirol-wlv-settlement": {
     "active": true,
     "id": "0f87-6aee-df65-05ef",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-translation-pilot-haiku": {
+    "active": true,
+    "id": "0f87-6aef-3f72-054c",
     "status": "recorded",
     "type": "obs"
   },
@@ -524,6 +608,12 @@
   "req-service-catalog": {
     "active": true,
     "id": "0f87-6aef-0ac0-6dd7",
+    "status": "confirmed",
+    "type": "req"
+  },
+  "req-sigate-api": {
+    "active": true,
+    "id": "0f87-6af0-cebb-6a1c",
     "status": "confirmed",
     "type": "req"
   },
