@@ -1,0 +1,219 @@
+"""Tests for sigate.api - the headless SIGate API (no Qt, no QGIS, no network)."""
+
+import ast
+import json
+from pathlib import Path
+
+import pytest
+
+from sigate.api import (
+    ConnectionNotFound,
+    ProtocolNotSupported,
+    ReadOnlyConnection,
+    ServiceError,
+    SigateApi,
+)
+from sigate.api.__main__ import main as cli_main
+from sigate.sources.store import GatewayConfig, SourceConfig
+
+WMS = b"""<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms">
+<Service><Name>WMS</Name><Title>Demo</Title></Service>
+<Capability><Request><GetMap><Format>image/png</Format></GetMap></Request>
+<Layer><Title>Root</Title><CRS>EPSG:2056</CRS><CRS>EPSG:4326</CRS>
+<Layer queryable="1"><Name>slope</Name><Title>Slope</Title><Style><Name>deg</Name></Style></Layer>
+<Layer><Name>aspect</Name><Title>Aspect</Title></Layer>
+</Layer></Capability></WMS_Capabilities>"""
+
+WFS = b"""<wfs:WFS_Capabilities version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0"
+ xmlns:ows="http://www.opengis.net/ows/1.1"><wfs:FeatureTypeList>
+<wfs:FeatureType><wfs:Name>ns:roads</wfs:Name><wfs:Title>Roads</wfs:Title>
+<wfs:DefaultCRS>urn:ogc:def:crs:EPSG::2154</wfs:DefaultCRS></wfs:FeatureType>
+</wfs:FeatureTypeList></wfs:WFS_Capabilities>"""
+
+ARCGIS = json.dumps(
+    {
+        "layers": [
+            {"id": 0, "name": "AVALANCHE", "parentLayerId": -1, "subLayerIds": [1]},
+            {"id": 1, "name": "Documented", "parentLayerId": 0, "subLayerIds": None},
+        ],
+        "capabilities": "Map,Query",
+        "maxRecordCount": 2000,
+        "spatialReference": {"wkid": 2154},
+    }
+).encode()
+
+SEED = [
+    SourceConfig(
+        key="demo_fr",
+        display_name="Demo Agency (France)",
+        country="France",
+        organisation="Demo Agency",
+        gateways=[
+            GatewayConfig(
+                "wmts_wms", "https://demo.test/wms", extra={"service": "wms"}
+            ),
+            GatewayConfig("wfs", "https://demo.test/wfs"),
+            GatewayConfig(
+                "arcgis_rest", "https://demo.test/arcgis/rest/services/x/MapServer"
+            ),
+            GatewayConfig("stac", "https://demo.test/stac"),
+        ],
+    ),
+    SourceConfig(
+        key="demo_ch",
+        display_name="Kanton Demo (Switzerland)",
+        country="Switzerland",
+        gateways=[GatewayConfig("wmts_wms", "https://kanton.test/wms")],
+    ),
+]
+
+
+def fake_fetch(url):
+    if "arcgis" in url:
+        return ARCGIS
+    if "wfs" in url:
+        return WFS
+    if "wms" in url:
+        return WMS
+    raise OSError("unreachable")
+
+
+@pytest.fixture
+def api():
+    return SigateApi(seed_sources=SEED, fetch=fake_fetch)
+
+
+def test_browse_countries_organisations_and_connections(api):
+    assert api.countries() == ["France", "Switzerland"]
+    assert api.organisations("France") == ["Demo Agency"]
+    ids = [c.id for c in api.connections(country="France")]
+    assert ids == [
+        "demo_fr:wmts_wms:0",
+        "demo_fr:wfs:0",
+        "demo_fr:arcgis_rest:0",
+        "demo_fr:stac:0",
+    ]
+    assert [c.id for c in api.connections(protocol="wfs")] == ["demo_fr:wfs:0"]
+    assert [c.id for c in api.connections(text="KANTON")] == ["demo_ch:wmts_wms:0"]
+    assert all(c.builtin for c in api.connections())
+
+
+def test_the_real_seed_loads_without_a_fetch_or_a_data_dir():
+    real = SigateApi()
+    assert "France" in real.countries()
+    assert real.connections(protocol="wfs", country="France")
+
+
+def test_an_unknown_connection_raises(api):
+    with pytest.raises(ConnectionNotFound):
+        api.connection("nope:wfs:0")
+
+
+def test_user_connections_can_be_added_and_removed_but_builtin_ones_cannot(
+    api, tmp_path
+):
+    with pytest.raises(ReadOnlyConnection):
+        api.remove_connection("demo_fr:wfs:0")
+    persisted = SigateApi(tmp_path, seed_sources=SEED, fetch=fake_fetch)
+    added = persisted.add_connection(
+        display_name="My WFS",
+        country="France",
+        protocol="wfs",
+        base_url="https://my.test/wfs",
+    )
+    assert not added.builtin and added.id == "user-my-wfs:wfs:0"
+    # a second API object on the same folder sees it: it was saved
+    again = SigateApi(tmp_path, seed_sources=SEED, fetch=fake_fetch)
+    assert again.connection(added.id).base_url == "https://my.test/wfs"
+    again.remove_connection(added.id)
+    assert not SigateApi(tmp_path, seed_sources=SEED).connections(builtin=False)
+
+
+def test_wms_layers_come_in_the_common_shape(api):
+    session = api.connect("demo_fr:wmts_wms:0")
+    layers = session.layers()
+    assert [layer.name for layer in layers] == ["slope", "aspect"]
+    slope = session.layer("slope")
+    assert slope.protocol == "wms" and slope.kind == "image"
+    assert slope.crs == ("EPSG:2056", "EPSG:4326") and slope.styles == ("deg",)
+    assert session.info().protocol == "wms" and session.info().layer_count == 2
+    assert [layer.name for layer in session.find("ASPECT")] == ["aspect"]
+
+
+def test_wms_data_source_string_for_qgis(api):
+    session = api.connect("demo_fr:wmts_wms:0")
+    uri = session.data_source_uri(session.layer("slope"))
+    assert "layers=slope" in uri and "https://demo.test/wms" in uri
+
+
+def test_wfs_and_arcgis_layers(api):
+    wfs = api.connect("demo_fr:wfs:0").layers()
+    assert (
+        wfs[0].name == "ns:roads"
+        and wfs[0].default_crs == "EPSG:2154"
+        and wfs[0].queryable
+    )
+    arcgis = api.connect("demo_fr:arcgis_rest:0").layers()
+    assert [(a.name, a.title, a.path) for a in arcgis] == [
+        ("1", "Documented", "AVALANCHE")
+    ]
+    assert arcgis[0].default_crs == "EPSG:2154"
+
+
+def test_unsupported_protocols_and_unreachable_services_raise_api_errors(api):
+    with pytest.raises(ProtocolNotSupported):
+        api.connect("demo_fr:stac:0").layers()
+    dead = SigateApi(
+        seed_sources=SEED, fetch=lambda url: (_ for _ in ()).throw(OSError("down"))
+    )
+    with pytest.raises(ServiceError):
+        dead.connect("demo_fr:wfs:0").layers()
+
+
+def test_layers_are_fetched_once_until_refreshed():
+    calls = []
+
+    def counting(url):
+        calls.append(url)
+        return fake_fetch(url)
+
+    session = SigateApi(seed_sources=SEED, fetch=counting).connect("demo_fr:wfs:0")
+    session.layers()
+    session.layers()
+    assert len(calls) == 1
+    session.layers(refresh=True)
+    assert len(calls) == 2
+
+
+def test_fetch_factory_receives_the_gateway():
+    seen = []
+
+    def factory(gateway):
+        seen.append(gateway.base_url)
+        return fake_fetch
+
+    SigateApi(seed_sources=SEED, fetch_factory=factory).connect(
+        "demo_fr:wfs:0"
+    ).layers()
+    assert seen == ["https://demo.test/wfs"]
+
+
+def test_command_line_prints_json(capsys):
+    assert cli_main(["countries"]) == 0
+    assert "France" in json.loads(capsys.readouterr().out)
+    assert cli_main(["layers", "no:such:0"]) == 1
+
+
+def test_the_api_package_imports_neither_qgis_nor_qt():
+    banned = ("qgis", "PyQt5", "PyQt6", "PySide")
+    for path in Path(__file__).resolve().parents[1].joinpath("api").glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module]
+            assert not [n for n in names if n.split(".")[0] in banned], (
+                path.name,
+                names,
+            )
