@@ -60,6 +60,11 @@ def main():
         help="Ollama address, e.g. http://pampam:11434 for the Windows box",
     )
     ap.add_argument("--no-think", action="store_true")
+    ap.add_argument(
+        "--chatml-no-think",
+        action="store_true",
+        help="Qwen3: send the prompt raw, with an empty think block already filled in",
+    )
     ap.add_argument("--num-ctx", type=int, default=4096)
     args = ap.parse_args()
 
@@ -116,13 +121,21 @@ def main():
                     prompt += "\n\n/no_think"  # Qwen3's own switch, in the prompt
             t = time.time()
             try:
-                data = o.chat(
-                    args.host,
-                    args.model,
-                    [{"role": "user", "content": prompt}],
-                    options,
-                    no_think=args.no_think,
-                )
+                if args.chatml_no_think:
+                    data = o.generate_raw(
+                        args.host,
+                        args.model,
+                        o.chatml_no_think(prompt.replace("\n\n/no_think", "")),
+                        dict(options, stop=["<|im_end|>"]),
+                    )
+                else:
+                    data = o.chat(
+                        args.host,
+                        args.model,
+                        [{"role": "user", "content": prompt}],
+                        options,
+                        no_think=args.no_think,
+                    )
             except OSError as e:
                 out.append(f"| {lang} | FAILED: {e} |")
                 print(f"  {lang}: FAILED ({e})", flush=True)

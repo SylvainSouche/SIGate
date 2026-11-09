@@ -173,6 +173,12 @@
     "status": "recorded",
     "type": "dec"
   },
+  "dec-glossary-vs-corpus-licensing": {
+    "active": true,
+    "id": "0f87-6af1-79d5-7f46",
+    "status": "recorded",
+    "type": "dec"
+  },
   "dec-layer-groups": {
     "active": true,
     "id": "0f87-6aee-df1a-bae2",
@@ -494,6 +500,12 @@
   "obs-tirol-wlv-settlement": {
     "active": true,
     "id": "0f87-6aee-df65-05ef",
+    "status": "recorded",
+    "type": "obs"
+  },
+  "obs-translation-model-comparison": {
+    "active": true,
+    "id": "0f87-6af1-75c1-7316",
     "status": "recorded",
     "type": "obs"
   },

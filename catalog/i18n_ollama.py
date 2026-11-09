@@ -132,6 +132,41 @@ def chat(host, model, messages, options, fmt=None, no_think=False):
         return json.load(resp)
 
 
+def generate_raw(host, model, prompt, options):
+    """The /api/generate endpoint in raw mode: the prompt is sent exactly as
+    given, with no chat template applied. Used to start a Qwen3 answer after
+    an empty reasoning block, the one way that always switches thinking off."""
+    body = {
+        "model": model,
+        "stream": False,
+        "raw": True,
+        "prompt": prompt,
+        "options": options,
+    }
+    req = urllib.request.Request(
+        host.rstrip("/") + "/api/generate",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=600) as resp:
+        data = json.load(resp)
+    # same shape as chat(), so callers read one format
+    return {
+        "message": {"content": data.get("response", "")},
+        "eval_count": data.get("eval_count", 0),
+        "prompt_eval_count": data.get("prompt_eval_count", 0),
+        "eval_duration": data.get("eval_duration", 0),
+    }
+
+
+def chatml_no_think(user_text):
+    """A Qwen3 (ChatML) prompt whose answer starts after an empty think block."""
+    return (
+        f"<|im_start|>user\n{user_text}<|im_end|>\n"
+        "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    )
+
+
 # Settings the Hy-MT2 model card recommends for its 1.8B and 7B models.
 MT_OPTIONS = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05}
 
