@@ -538,11 +538,18 @@ def run_shard(
 # --------------------------------------------------------------------- merge
 
 
-def merge(prev, shard_dbs, out):
+STATUS_RANK = {"ok": 2, "skipped": 1, "error": 0}
+
+
+def merge(prev, shard_dbs, out, best=False):
     """Concatenates the previous state and the shard databases into `out`.
     A service present in a later database replaces the earlier version of
-    itself, layers included; layer ids are renumbered. Returns the number of
-    (services, layers)."""
+    itself, layers included; layer ids are renumbered. With `best=True` the
+    later version only replaces the earlier one if it is at least as good: a
+    service that worked beats one that was skipped, which beats one that
+    failed, and between equals the more recent check wins (for combining
+    crawls made from different places, where a failure in one may be a
+    success in another). Returns the number of (services, layers)."""
     out = Path(out)
     tmp = out.with_name(out.name + ".merging")
     if tmp.exists():
@@ -557,6 +564,17 @@ def merge(prev, shard_dbs, out):
             cols = ",".join(SERVICE_COLUMNS)
             for row in src.execute(f"SELECT {cols} FROM service ORDER BY rowid"):
                 service_id = row[0]
+                if best:
+                    have = con.execute(
+                        "SELECT status, checked_at FROM service WHERE id=?",
+                        (service_id,),
+                    ).fetchone()
+                    mine = (
+                        STATUS_RANK.get(row[SERVICE_COLUMNS.index("status")], 0),
+                        row[SERVICE_COLUMNS.index("checked_at")] or "",
+                    )
+                    if have and (STATUS_RANK.get(have[0], 0), have[1] or "") > mine:
+                        continue  # what we already have is better
                 with con:
                     con.execute("DELETE FROM layer WHERE service_id=?", (service_id,))
                     con.execute(
@@ -718,6 +736,11 @@ def main(argv=None):
         "merge", help="concatenate the previous state and the shard databases"
     )
     m.add_argument("--prev")
+    m.add_argument(
+        "--best",
+        action="store_true",
+        help="keep the best row of each service (ok beats skipped beats error, then the newest) instead of the last",
+    )
     m.add_argument("--out", required=True)
     m.add_argument("shards", nargs="*", help="shard databases, merged in this order")
 
@@ -790,7 +813,7 @@ def main(argv=None):
         return 0
 
     if args.cmd == "merge":
-        services, layers = merge(args.prev, args.shards, args.out)
+        services, layers = merge(args.prev, args.shards, args.out, args.best)
         print(f"{args.out}: {services} services, {layers} layers")
         return 0
 

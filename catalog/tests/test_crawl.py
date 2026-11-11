@@ -589,3 +589,60 @@ def test_wcs_capabilities_are_parsed_by_the_shared_parser():
     assert "request=GetCapabilities" in lib.capabilities_url(
         "https://x.test/ows", "WCS"
     ).replace("REQUEST", "request")
+
+
+def test_merge_best_keeps_a_success_over_a_later_failure(tmp_path):
+    def db(name, spec):
+        path = tmp_path / name
+        con = crawl.open_db(path)
+        for service_id, status, layers, when in spec:
+            result = fake_result(layers, status)
+            r = crawl.service_row(item(service_id, "France"), result, 1, 0.1, when)
+            crawl.store_service(con, r, result["layers"])
+        con.close()
+        return path
+
+    github = db(
+        "gh.sqlite",
+        [
+            ("a:wms:0", "ok", 3, "2026-11-11T17:12:00Z"),
+            ("b:wms:0", "error", 0, "2026-11-11T17:12:00Z"),
+            ("c:wms:0", "ok", 5, "2026-11-11T17:12:00Z"),
+        ],
+    )
+    local = db(
+        "local.sqlite",
+        [
+            ("a:wms:0", "error", 0, "2026-11-11T17:30:00Z"),
+            ("b:wms:0", "ok", 2, "2026-11-11T17:00:00Z"),
+            ("c:wms:0", "ok", 4, "2026-11-11T17:40:00Z"),
+            ("d:wms:0", "error", 0, "2026-11-11T17:00:00Z"),
+        ],
+    )
+    last = tmp_path / "last.sqlite"
+    best = tmp_path / "best.sqlite"
+    crawl.merge(github, [local], last)
+    crawl.merge(github, [local], best, best=True)
+    rows = lambda p: {
+        r[0]: r[1:]
+        for r in sqlite3.connect(p).execute(
+            "SELECT id, status, layer_count FROM service"
+        )
+    }  # noqa: E731
+    assert rows(last)["a:wms:0"] == ("error", 0)  # the last one wins, however bad
+    assert rows(best) == {
+        "a:wms:0": ("ok", 3),  # a later failure does not replace a success
+        "b:wms:0": ("ok", 2),  # a success replaces an earlier failure
+        "c:wms:0": ("ok", 4),  # two successes: the more recent check
+        "d:wms:0": ("error", 0),
+    }
+    layers = dict(
+        sqlite3.connect(best).execute(
+            "SELECT service_id, COUNT(*) FROM layer GROUP BY service_id"
+        )
+    )
+    assert layers == {
+        "a:wms:0": 3,
+        "b:wms:0": 2,
+        "c:wms:0": 4,
+    }  # layers follow the kept row

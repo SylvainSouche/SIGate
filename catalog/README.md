@@ -10,6 +10,7 @@ A local SQLite database of the services each seeded entity offers and the **laye
 | `leads.txt` | other entry points found by search, one per line; the builder probes them |
 | `report.py` | writes `CATALOG_REPORT.md` from the database |
 | `crawl.py` | the sharded, time-budgeted, restartable crawl of every seeded service, run by `.github/workflows/crawl-services.yml`; see "Crawling every service on GitHub" below |
+| `geonorge_seed.py` | generates SIGate's Norwegian service seed (`sources/geonorge_services.py`) and its doc (`docs/sources_norway_geonorge.md`) from Geonorge's catalogue: every WFS, ArcGIS REST service and Atom feed it lists |
 | `eu_harvest.py` | finds the web services published in the datasets of data.europa.eu (WMS, WMTS, WFS, WCS, ArcGIS REST, Atom, CSW, OGC API) and compares them with what SIGate seeds; see below |
 | `eu_services.sqlite`, `EU_SERVICES_REPORT.md` | its results: the database (not committed, regenerable) and the report |
 | `documents/` | PDFs supplied with the 2026-11-07 survey, copied here and catalogued |
@@ -136,7 +137,12 @@ python3 catalog/crawl.py plan --shards 4 --out work/plan.json                   
 python3 catalog/crawl.py run --plan work/plan.json --shard 0 --db work/shard-0.sqlite --deadline-minutes 30
 python3 catalog/crawl.py merge --prev state/services.sqlite --out state/services.sqlite work/shard-*.sqlite
 python3 catalog/crawl.py progress --db state/services.sqlite --out-dir state
+# combine crawls made from different places, keeping the best row of each service
+# (ok beats skipped beats error, then the newest):
+python3 catalog/crawl.py merge --best --out combined.sqlite from-github.sqlite from-my-mac.sqlite
 ```
+
+A service can fail from one place and work from another (Slovakia's `zbgis_sk` times out from GitHub's runners, Tirol resets connections from a home connection), so a crawl from two places gives a more complete database than either.
 
 **Not covered.** The seed only: services found by `eu_harvest.py` or by sibling probing are not crawled until they are seeded. File catalogs list no layers. The workflow itself can only be exercised on GitHub (its shell steps and the whole pipeline were run locally; the artifact download of the previous state was not).
 
