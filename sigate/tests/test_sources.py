@@ -4,6 +4,7 @@ location assumed (uses pytest's tmp_path fixture rather than any real
 QGIS profile directory).
 """
 
+from sigate.sources.seed_geonorge import geonorge_sources
 from sigate.sources.seed import (
     BASEMAP_AT,
     BKG_DE,
@@ -112,6 +113,9 @@ def test_seed_basemap_at_has_wmts_only_no_wfs():
 def test_all_seed_sources_includes_all_fifty_two_seeded_sources():
     sources = all_seed_sources()
     keys = {s.key for s in sources}
+    # the fifty-two written by hand in seed.py; the Norwegian ones generated from
+    # Geonorge's catalogue (seed_geonorge.py) come on top and have their own tests
+    keys -= {s.key for s in geonorge_sources()}
     assert keys == {
         "ign_fr",
         "swisstopo_ch",
@@ -358,9 +362,11 @@ def test_sources_doc_lists_every_seeded_source_endpoint_and_collection():
     without a matching entry in that document fails here."""
     from pathlib import Path
 
-    doc = (Path(__file__).parent.parent / "docs" / "sources.md").read_text(
-        encoding="utf-8"
-    )
+    docs = Path(__file__).parent.parent / "docs"
+    # the generated list of Norway's services (catalog/geonorge_seed.py) is part of it
+    doc = (docs / "sources.md").read_text(encoding="utf-8") + (
+        docs / "sources_norway_geonorge.md"
+    ).read_text(encoding="utf-8")
     missing = []
     for source in all_seed_sources():
         if source.key not in doc:

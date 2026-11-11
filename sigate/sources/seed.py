@@ -40,6 +40,7 @@ confirmed to work the way this plugin expects, would be misleading. Add
 one here once its gateway module exists and its endpoints are confirmed.
 """
 
+from .seed_geonorge import geonorge_sources
 from .store import AuthConfig, GatewayConfig, SourceConfig
 
 IGN_FRANCE = SourceConfig(
@@ -2378,4 +2379,4 @@ def all_seed_sources():
         STMK_AT,
         OOE_AT,
         GENEVE_CH,
-    ]
+    ] + geonorge_sources()  # Norway's WFS, ArcGIS REST and Atom services, generated

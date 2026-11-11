@@ -439,14 +439,15 @@ def _entries(manager):
 def test_country_combo_lists_all_then_only_countries_with_this_tabs_connections(
     qgis_app, tmp_path
 ):
-    # Norway has Atom (Geonorge) but no WFS in the seed; Atlantis is ours.
+    # Spain has WMS/WMTS services in the seed but no WFS; Atlantis is ours.
     manager = _manager_with_user_sources(
         qgis_app, tmp_path, _sources_in("Atlantis", "Atlantis")
     )
     countries = _countries(manager)
     assert countries[0] == "All countries"
     assert "Atlantis" in countries
-    assert "Norway" not in countries  # no WFS there
+    assert "Norway" in countries  # Geonorge's catalogue lists many WFS (0.1.6)
+    assert "Spain" not in countries  # no WFS there
     assert countries[1:] == sorted(countries[1:], key=str.casefold)
 
 
