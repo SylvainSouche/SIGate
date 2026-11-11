@@ -463,6 +463,22 @@ def store_service(con, row, layers):
 # ----------------------------------------------------------------------- run
 
 
+BREAKER_PREFIX = "skipped: host failed"  # the fetcher's circuit breaker: a host that failed 3 times in a row
+DEFAULT_COOLDOWN = (
+    180  # seconds a tripped host is left alone before its services are tried again
+)
+
+
+def is_breaker_skip(result):
+    """True for a result that is not an answer from the service but the
+    fetcher refusing to ask because the host had just failed repeatedly."""
+    return (
+        bool(result)
+        and result.get("status") == "error"
+        and str(result.get("error") or "").startswith(BREAKER_PREFIX)
+    )
+
+
 def run_shard(
     plan,
     shard,
@@ -473,9 +489,20 @@ def run_shard(
     parse=None,
     pacer=None,
     log=print,
+    cooldown=DEFAULT_COOLDOWN,
+    reset_hosts=None,
+    sleep=time.sleep,
 ):
     """Crawls one shard's services in order until they are done or the budget
-    cannot cover another one. Returns {"done": n, "left": [ids], "stopped": reason}."""
+    cannot cover another one. Returns {"done": n, "left": [ids], "stopped": reason}.
+
+    A host that fails several times in a row trips the fetcher's circuit
+    breaker, which then refuses its other services. Those refusals say nothing
+    about the services, so they are not recorded as failed attempts: they are
+    put aside, and when the shard's other services are done (and there is time)
+    the shard waits `cooldown` seconds, clears the breaker (`reset_hosts`) and
+    tries them once more. What is still refused is saved as an error that does
+    not count as an attempt, so the next run tries it again."""
     ids = plan["shards"][shard]["services"]
     items = plan["services"]
     con = open_db(db_path)
@@ -488,51 +515,80 @@ def run_shard(
 
         fetcher = Fetcher(http_get, cache)
         parse = lambda item: parse_service(fetcher, item["url"], item["protocol"])  # noqa: E731
+        reset_hosts = reset_hosts or fetcher.host_failures.clear
     pacer = pacer or HostPacer(pause)
-    done, stopped = 0, ""
     todo = [i for i in ids if i not in already]
-    for position, service_id in enumerate(todo):
+    processed, deferred, stopped = set(), [], ""
+
+    def crawl_one(service_id):
+        item = items[service_id]
+        started = time.monotonic()
+        if item["skip"]:
+            return item, None, time.monotonic() - started
+        pacer.wait(item["host"])
+        ok, value = call_with_timeout(lambda: parse(item), service_timeout)
+        result = (
+            value
+            if ok
+            else {
+                "status": "error",
+                "error": value,
+                "meta": {},
+                "layers": [],
+                "protocol": item["protocol"],
+            }
+        )
+        return item, result, time.monotonic() - started
+
+    def save(item, result, duration, counted=True):
+        attempts = item.get("attempts", 0) + (1 if counted else 0)
+        row = service_row(item, result, attempts, duration, now_utc())
+        store_service(con, row, (result or {}).get("layers") or [])
+        processed.add(item["id"])
+        log(
+            f"[{len(processed)}/{len(todo)}] {row['status']:7} {row['layer_count']:>6} layers "
+            f"{duration:5.1f}s  {item['country']}: {item['id']}"
+        )
+
+    for service_id in todo:
         if not budget.can_start(service_timeout):
             stopped = (
                 f"out of time: {budget.remaining() / 60:.1f} min left, "
                 f"a service may take {service_timeout / 60:.1f} min plus a {budget.reserve / 60:.1f} min reserve"
             )
             break
-        item = items[service_id]
-        started = time.monotonic()
-        if item["skip"]:
-            result = None
-        else:
-            pacer.wait(item["host"])
-            ok, value = call_with_timeout(
-                lambda item=item: parse(item), service_timeout
+        item, result, duration = crawl_one(service_id)
+        if is_breaker_skip(result):
+            deferred.append((item, result, duration))
+            log(
+                f"        deferred: {item['host']} was failing, will try {service_id} again later"
             )
-            result = (
-                value
-                if ok
-                else {
-                    "status": "error",
-                    "error": value,
-                    "meta": {},
-                    "layers": [],
-                    "protocol": item["protocol"],
-                }
+            continue
+        save(item, result, duration)
+
+    if deferred:
+        time_for_second_try = not stopped and budget.remaining() >= (
+            cooldown + service_timeout + budget.reserve
+        )
+        if time_for_second_try:
+            log(
+                f"waiting {cooldown} s before trying {len(deferred)} deferred service(s) again"
             )
-        duration = time.monotonic() - started
-        row = service_row(
-            item, result, item.get("attempts", 0) + 1, duration, now_utc()
-        )
-        store_service(con, row, (result or {}).get("layers") or [])
-        done += 1
-        log(
-            f"[{position + 1}/{len(todo)}] {row['status']:7} {row['layer_count']:>6} layers "
-            f"{duration:5.1f}s  {item['country']}: {service_id}"
-        )
-    left = todo[done:]
+            sleep(cooldown)
+            if reset_hosts:
+                reset_hosts()
+        for item, first_result, first_duration in deferred:
+            if time_for_second_try and budget.can_start(service_timeout):
+                item, result, duration = crawl_one(item["id"])
+                # answered, or failed for its own reasons: a real attempt; refused again: not
+                save(item, result, duration, counted=not is_breaker_skip(result))
+            else:
+                save(item, first_result, first_duration, counted=False)
+    left = [i for i in todo if i not in processed]
     con.close()
     if left and not stopped:
         stopped = "stopped"
-    return {"done": done, "left": left, "stopped": stopped}
+    return {"done": len(processed), "left": left, "stopped": stopped}
 
 
 # --------------------------------------------------------------------- merge
@@ -731,6 +787,12 @@ def main(argv=None):
     r.add_argument("--service-timeout", type=float, default=DEFAULT_SERVICE_TIMEOUT)
     r.add_argument("--reserve-seconds", type=float, default=DEFAULT_RESERVE)
     r.add_argument("--pause", type=float, default=DEFAULT_PAUSE)
+    r.add_argument(
+        "--cooldown-seconds",
+        type=float,
+        default=DEFAULT_COOLDOWN,
+        help="how long a host that kept failing is left alone before its services are tried once more",
+    )
 
     m = sub.add_parser(
         "merge", help="concatenate the previous state and the shard databases"
@@ -800,7 +862,13 @@ def main(argv=None):
             return 0
         budget = Budget(args.deadline_minutes, args.reserve_seconds)
         summary = run_shard(
-            plan, args.shard, args.db, budget, args.service_timeout, args.pause
+            plan,
+            args.shard,
+            args.db,
+            budget,
+            args.service_timeout,
+            args.pause,
+            cooldown=args.cooldown_seconds,
         )
         print(
             f"shard {args.shard}: {summary['done']} crawled, {len(summary['left'])} left. {summary['stopped']}"

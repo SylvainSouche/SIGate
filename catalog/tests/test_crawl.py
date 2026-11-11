@@ -646,3 +646,139 @@ def test_merge_best_keeps_a_success_over_a_later_failure(tmp_path):
         "b:wms:0": 2,
         "c:wms:0": 4,
     }  # layers follow the kept row
+
+
+# ------------------------------------------------- a host that keeps failing
+
+
+def breaker_result():
+    return {
+        "status": "error",
+        "error": "skipped: host failed 3 times in a row",
+        "meta": {},
+        "layers": [],
+        "protocol": "WFS",
+    }
+
+
+def test_services_refused_by_the_circuit_breaker_are_tried_again_after_a_cool_down(
+    tmp_path,
+):
+    items = [item(f"s{n}:wfs:0", "Norway", host="wfs.test") for n in range(4)]
+    plan = make_plan(items)
+    state = {"reset": False, "naps": []}
+
+    def parse(i):
+        # the host "fails" for the first services, then the breaker refuses the rest
+        if not state["reset"] and i["id"] != "s0:wfs:0":
+            return breaker_result()
+        return fake_result()
+
+    def reset():
+        state["reset"] = True
+
+    summary = crawl.run_shard(
+        plan,
+        0,
+        tmp_path / "s.sqlite",
+        crawl.Budget(60),
+        parse=parse,
+        pause=0,
+        log=lambda *a: None,
+        cooldown=120,
+        reset_hosts=reset,
+        sleep=state["naps"].append,
+    )
+    assert state["naps"] == [120]  # waited once, for the cool-down
+    assert summary == {"done": 4, "left": [], "stopped": ""}
+    con = sqlite3.connect(tmp_path / "s.sqlite")
+    assert {
+        r[0]: (r[1], r[2])
+        for r in con.execute("SELECT id, status, attempts FROM service")
+    } == {f"s{n}:wfs:0": ("ok", 0) for n in range(4)}
+
+
+def test_a_refusal_is_not_a_failed_attempt_when_there_is_no_time_for_a_second_try(
+    tmp_path,
+):
+    items = [
+        item("a:wfs:0", "Norway", host="x.test"),
+        item("b:wfs:0", "Norway", host="x.test"),
+    ]
+    plan = crawl.make_plan(items, {}, 1, NOW)
+    plan["services"]["b:wfs:0"]["attempts"] = 1  # it has failed once before for real
+    clock = Clock()
+    # 540 s: less than a 300 s cool-down + a 240 s service + a 60 s reserve
+    budget = crawl.Budget(9, reserve=60, clock=clock)
+    parse = lambda i: fake_result() if i["id"] == "a:wfs:0" else breaker_result()  # noqa: E731
+    crawl.run_shard(
+        plan,
+        0,
+        tmp_path / "s.sqlite",
+        budget,
+        parse=parse,
+        pause=0,
+        log=lambda *a: None,
+        cooldown=300,
+        sleep=clock.sleep,
+    )
+    con = sqlite3.connect(tmp_path / "s.sqlite")
+    row = con.execute(
+        "SELECT status, attempts, error FROM service WHERE id='b:wfs:0'"
+    ).fetchone()
+    assert (
+        row[0] == "error" and row[1] == 1 and row[2].startswith("skipped: host failed")
+    )  # still 1, not 2
+    assert clock.t == 1000.0  # it did not wait
+
+
+def test_a_service_that_fails_again_after_the_cool_down_counts_as_an_attempt(tmp_path):
+    items = [item("a:wfs:0", "Norway", host="x.test")]
+    plan = make_plan(items)
+    calls = []
+
+    def parse(i):
+        calls.append(1)
+        return (
+            breaker_result() if len(calls) == 1 else fake_result(status="error")
+        )  # then it fails for real
+
+    crawl.run_shard(
+        plan,
+        0,
+        tmp_path / "s.sqlite",
+        crawl.Budget(60),
+        parse=parse,
+        pause=0,
+        log=lambda *a: None,
+        cooldown=1,
+        sleep=lambda s: None,
+    )
+    row = (
+        sqlite3.connect(tmp_path / "s.sqlite")
+        .execute("SELECT status, attempts, error FROM service")
+        .fetchone()
+    )
+    assert row == ("error", 1, "boom")
+
+
+def test_a_second_refusal_after_the_cool_down_is_still_not_an_attempt(tmp_path):
+    items = [item("a:wfs:0", "Norway", host="x.test")]
+    plan = make_plan(items)
+    crawl.run_shard(
+        plan,
+        0,
+        tmp_path / "s.sqlite",
+        crawl.Budget(60),
+        parse=lambda i: breaker_result(),
+        pause=0,
+        log=lambda *a: None,
+        cooldown=1,
+        sleep=lambda s: None,
+    )
+    row = (
+        sqlite3.connect(tmp_path / "s.sqlite")
+        .execute("SELECT status, attempts FROM service")
+        .fetchone()
+    )
+    assert row == ("error", 0)  # the next run asks again
