@@ -45,8 +45,10 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 from catalog_lib import (  # noqa: E402
+    LAYER_COLUMNS,
     Fetcher,
     endpoint_key,
+    layer_row,
     parse_service,
 )
 from sigate.gateways.atom import http_get  # noqa: E402
@@ -102,6 +104,21 @@ CREATE INDEX service_source ON service(source_key);
 # ----------------------------------------------------------------- seed reading
 
 
+def protocol_of(gateway):
+    """The catalog's protocol name for a seeded gateway (WMS, WMTS, WFS, WCS,
+    ARCGIS_REST, ATOM), or None for the kinds it does not read (STAC,
+    Geonorge, CSW: file catalogs)."""
+    kind = gateway.gateway_type
+    if kind == "wmts_wms":
+        return "WMS" if gateway.extra.get("service") == "wms" else "WMTS"
+    return {
+        "wfs": "WFS",
+        "wcs": "WCS",
+        "arcgis_rest": "ARCGIS_REST",
+        "atom": "ATOM",
+    }.get(kind)
+
+
 def seed_services(only=None):
     out = []
     for s in all_seed_sources():
@@ -110,15 +127,8 @@ def seed_services(only=None):
         for g in s.gateways:
             if g.auth.kind != "none":
                 continue
-            if g.gateway_type == "wfs":
-                proto = "WFS"
-            elif g.gateway_type == "arcgis_rest":
-                proto = "ARCGIS_REST"
-            elif g.gateway_type == "atom":
-                proto = "ATOM"
-            elif g.gateway_type == "wmts_wms":
-                proto = "WMS" if g.extra.get("service") == "wms" else "WMTS"
-            else:
+            proto = protocol_of(g)
+            if proto is None:
                 continue
             out.append(
                 {
@@ -650,25 +660,8 @@ def main():
         )
         sid = cur.lastrowid
         con.executemany(
-            "INSERT INTO layer(service_id,name,title,abstract,keywords,path,crs,crs_count,bbox,queryable,styles,metadata_url,props) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            [
-                (
-                    sid,
-                    l["name"],
-                    l["title"],
-                    l["abstract"],
-                    l["keywords"],
-                    l["path"],
-                    ",".join(l["crs"].split(",")[:8]),
-                    len([x for x in l["crs"].split(",") if x]),
-                    l["bbox"],
-                    l["queryable"],
-                    l["styles"],
-                    l["metadata_url"],
-                    json.dumps(l["props"], ensure_ascii=False) if l.get("props") else "",
-                )
-                for l in r["layers"]
-            ],
+            f"INSERT INTO layer({LAYER_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [layer_row(sid, l) for l in r["layers"]],
         )
         # documents: links the service itself publishes
         links = {l["metadata_url"] for l in r["layers"] if l["metadata_url"]}

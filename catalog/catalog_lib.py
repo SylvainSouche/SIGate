@@ -54,7 +54,7 @@ def keywords_of(el) -> str:
     if el is None:
         return ""
     for k in el.iter():
-        if local(k.tag) in ("Keyword",) and k.text and k.text.strip():
+        if local(k.tag).lower() == "keyword" and k.text and k.text.strip():
             out.append(k.text.strip())
     return "; ".join(dict.fromkeys(out))
 
@@ -87,6 +87,32 @@ def compact(d: Dict) -> Dict:
     return {k: v for k, v in d.items() if v not in ("", None, [], {})}
 
 
+LAYER_COLUMNS = (
+    "service_id,name,title,abstract,keywords,path,crs,crs_count,bbox,queryable,"
+    "styles,metadata_url,props"
+)
+
+
+def layer_row(service_id, layer: Dict) -> tuple:
+    """The values of one layer row, in LAYER_COLUMNS order: the same row for
+    the catalog database and for the crawler's."""
+    return (
+        service_id,
+        layer["name"],
+        layer["title"],
+        layer["abstract"],
+        layer["keywords"],
+        layer["path"],
+        ",".join(layer["crs"].split(",")[:8]),
+        len([x for x in layer["crs"].split(",") if x]),
+        layer["bbox"],
+        layer["queryable"],
+        layer["styles"],
+        layer["metadata_url"],
+        json.dumps(layer["props"], ensure_ascii=False) if layer.get("props") else "",
+    )
+
+
 # ---------------------------------------------------------------- URL helpers
 
 
@@ -117,6 +143,10 @@ def capabilities_url(url: str, protocol: str) -> str:
     if protocol == "CSW":
         return with_params(
             url, {"SERVICE": "CSW", "REQUEST": "GetCapabilities", "VERSION": "2.0.2"}
+        )
+    if protocol == "WCS":
+        return with_params(
+            url, {"SERVICE": "WCS", "REQUEST": "GetCapabilities", "VERSION": "1.0.0"}
         )
     return url
 
@@ -192,6 +222,8 @@ def detect_ogc(root) -> str:
         return "WMS"
     if name == "WFS_Capabilities":
         return "WFS"
+    if name == "WCS_Capabilities":
+        return "WCS"
     if name == "Capabilities":
         if child(root, "Contents") is not None:
             return "WMTS"
@@ -279,7 +311,10 @@ def parse_wms(root) -> Tuple[Dict, List[Dict]]:
         # scale hints and attribution are inherited down the layer tree
         att = child(el, "Attribution")
         inh = dict(inh)
-        for key, tag in (("min_scale", "MinScaleDenominator"), ("max_scale", "MaxScaleDenominator")):
+        for key, tag in (
+            ("min_scale", "MinScaleDenominator"),
+            ("max_scale", "MaxScaleDenominator"),
+        ):
             if text_of(el, tag):
                 inh[key] = text_of(el, tag)
         if att is not None and text_of(att, "Title"):
@@ -293,7 +328,11 @@ def parse_wms(root) -> Tuple[Dict, List[Dict]]:
             ]
             legend = ""
             for st in styles:
-                legend = href_of(child(st, "LegendURL")) if child(st, "LegendURL") is not None else ""
+                legend = (
+                    href_of(child(st, "LegendURL"))
+                    if child(st, "LegendURL") is not None
+                    else ""
+                )
                 if legend:
                     break
             layers.append(
@@ -315,7 +354,8 @@ def parse_wms(root) -> Tuple[Dict, List[Dict]]:
                             "attribution": inh.get("attribution", ""),
                             "dimensions": dims,
                             "styles": [
-                                (text_of(st, "Name"), text_of(st, "Title")) for st in styles
+                                (text_of(st, "Name"), text_of(st, "Title"))
+                                for st in styles
                             ],
                             "legend_url": legend,
                             "opaque": el.get("opaque", ""),
@@ -369,7 +409,9 @@ def parse_wmts(root) -> Tuple[Dict, List[Dict]]:
             wmts_props = compact(
                 {
                     "formats": [(f.text or "").strip() for f in children(l, "Format")],
-                    "info_formats": [(f.text or "").strip() for f in children(l, "InfoFormat")],
+                    "info_formats": [
+                        (f.text or "").strip() for f in children(l, "InfoFormat")
+                    ],
                     "styles": [
                         (text_of(st, "Identifier"), text_of(st, "Title"))
                         for st in children(l, "Style")
@@ -468,6 +510,57 @@ def parse_wfs(root) -> Tuple[Dict, List[Dict]]:
                     "styles": 0,
                     "metadata_url": href_of(md) if md is not None else "",
                     "props": wfs_props,
+                }
+            )
+    return meta, layers
+
+
+def parse_wcs(root) -> Tuple[Dict, List[Dict]]:
+    """WCS 1.0.0 capabilities: the service block and one layer per coverage.
+    A coverage's CRSes are not in the capabilities document (DescribeCoverage
+    has them), so `crs` is empty; its WGS 84 box is."""
+    service = child(root, "Service")
+    contact = child(service, "responsibleParty") if service is not None else None
+    meta = {
+        "version": root.get("version", ""),
+        "title": text_of(service, "label") or text_of(service, "name"),
+        "abstract": text_of(service, "description"),
+        "keywords": keywords_of(service),
+        "fees": text_of(service, "fees"),
+        "access_constraints": text_of(service, "accessConstraints"),
+        "provider_name": deep_text(contact, "organisationName"),
+        "contact_name": deep_text(contact, "individualName"),
+        "contact_email": deep_text(contact, "electronicMailAddress"),
+        "provider_site": href_of(child(contact, "onlineResource"))
+        if contact is not None and child(contact, "onlineResource") is not None
+        else "",
+    }
+    layers: List[Dict] = []
+    content = child(root, "ContentMetadata")
+    if content is not None:
+        for brief in children(content, "CoverageOfferingBrief"):
+            bbox = ""
+            envelope = child(brief, "lonLatEnvelope")
+            if envelope is not None:
+                pos = [
+                    (p.text or "").split() for p in envelope if local(p.tag) == "pos"
+                ]
+                if len(pos) >= 2 and len(pos[0]) >= 2 and len(pos[1]) >= 2:
+                    bbox = ",".join([pos[0][0], pos[0][1], pos[1][0], pos[1][1]])
+            link = child(brief, "metadataLink")
+            layers.append(
+                {
+                    "name": text_of(brief, "name"),
+                    "title": text_of(brief, "label"),
+                    "abstract": text_of(brief, "description"),
+                    "keywords": keywords_of(brief),
+                    "path": "",
+                    "crs": "",
+                    "bbox": bbox,
+                    "queryable": 0,
+                    "styles": 0,
+                    "metadata_url": href_of(link) if link is not None else "",
+                    "props": {},
                 }
             )
     return meta, layers
@@ -655,7 +748,9 @@ def parse_service(fetcher: Fetcher, url: str, protocol_hint: str) -> Dict:
             meta, layers = parse_atom(root)
             out.update(status="ok", meta=meta, layers=layers, cap_url=url)
             return out
-        order = [protocol] if protocol in ("WMS", "WMTS", "WFS", "CSW") else ["WMS"]
+        order = (
+            [protocol] if protocol in ("WMS", "WMTS", "WFS", "WCS", "CSW") else ["WMS"]
+        )
         if protocol == "WMTS":
             order = ["WMTS", "WMS"]  # an undeclared service may be a plain WMS
         last = None
@@ -677,6 +772,7 @@ def parse_service(fetcher: Fetcher, url: str, protocol_hint: str) -> Dict:
                 "WMS": parse_wms,
                 "WMTS": parse_wmts,
                 "WFS": parse_wfs,
+                "WCS": parse_wcs,
                 "CSW": parse_csw,
             }[detected]
             meta, layers = parse(root)

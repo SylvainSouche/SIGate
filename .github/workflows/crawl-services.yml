@@ -1,0 +1,289 @@
+name: crawl-services
+
+# Asks every service SIGate seeds for all its layers and keeps the answers in
+# a SQLite database with two tables (service, layer). Built to be stopped and
+# started again: each run does what it has time for, and the next one carries
+# on from the list of what is done and what is still to do.
+#
+#   plan   reads the state left by the last run (artifact "scrape-state"),
+#          works out which services are done (fresh) and which are todo, and
+#          splits the todo into shards. A shard owns whole countries, so no
+#          country is crawled by two jobs at once; countries whose services sit
+#          on the same host go to the same shard.
+#   crawl  one job per shard, in parallel. Inside a job services are crawled
+#          one at a time, with a pause between services on the same host. The
+#          job gets a time budget and stops cleanly before it runs out; every
+#          service is saved as soon as it is done, and the shard database is
+#          uploaded even if the job fails or is cancelled.
+#   merge  concatenates the previous state and the shard databases into one
+#          database, writes progress.json and PROGRESS.md (the done and todo
+#          lists) and uploads all three as the new "scrape-state".
+#
+# Time. GitHub stops a hosted job at 6 hours. The budget (input, default 300
+# minutes, at most 300) is how long a shard may crawl; the crawl step is cut
+# 25 minutes after it and the job 40 minutes after it, so there is always time
+# to save. Worst case for the run is shards x (budget + 40) Actions minutes;
+# `max_total_minutes` caps that by shrinking the budget. A normal run is much
+# shorter: the whole seed takes about 20 minutes of crawling in total.
+#
+# Run it by hand from the Actions tab (Run workflow), or let the weekly
+# schedule do it. Both need this file on the default branch (GitHub's rule for
+# schedule and manual dispatch). Until then, or from any other branch, a push
+# whose last commit message contains "[crawl]" starts it (on the branches
+# listed under `push` below). See catalog/README.md, "Crawling every service
+# on GitHub".
+#
+# Quoted "on" deliberately, as in test.yml.
+"on":
+  schedule:
+    - cron: "17 3 * * 1" # Mondays, 03:17 UTC
+  push:
+    # Only a commit that says so: [crawl] in the message of the last commit.
+    # Any other push to these branches does nothing here.
+    branches: [expand-sources]
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: "Parallel shards (jobs) at most"
+        default: "4"
+      budget_minutes:
+        description: "Minutes a shard may crawl (at most 300)"
+        default: "300"
+      max_total_minutes:
+        description: "Cap on all Actions minutes this run may use, 0 = no cap"
+        default: "0"
+      refresh_days:
+        description: "A service crawled less than this many days ago is done"
+        default: "30"
+      countries:
+        description: "Only these countries, comma separated (empty = all)"
+        default: ""
+      force:
+        description: "Ignore the saved state and crawl everything again"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read # to find and download the state of the previous run
+
+# One run at a time: two runs would crawl the same services together.
+concurrency:
+  group: crawl-services
+  cancel-in-progress: false
+
+env:
+  SHARDS: ${{ inputs.shards || '4' }}
+  BUDGET: ${{ inputs.budget_minutes || '300' }}
+  MAX_TOTAL: ${{ inputs.max_total_minutes || '0' }}
+  REFRESH_DAYS: ${{ inputs.refresh_days || '30' }}
+  COUNTRIES: ${{ inputs.countries || '' }}
+  FORCE: ${{ inputs.force || 'false' }}
+
+jobs:
+  plan:
+    # A push starts the crawl only when asked to; schedule and dispatch always do.
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[crawl]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      has_work: ${{ steps.plan.outputs.has_work }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      budget: ${{ steps.budget.outputs.budget }}
+      step_timeout: ${{ steps.budget.outputs.step_timeout }}
+      job_timeout: ${{ steps.budget.outputs.job_timeout }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch the state left by the last run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p state work
+          # The latest finished run that left a state, whatever way it ended:
+          # a cancelled or failed run still saved what it had done.
+          for id in $(gh run list --workflow crawl-services.yml --status completed \
+                        --limit 30 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$id" --name scrape-state --dir state 2>/dev/null; then
+              echo "Previous state: run $id" | tee -a "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+          done
+          ls -la state
+
+      - name: Plan
+        id: plan
+        run: |
+          set -o pipefail # a failing plan must not hide behind tee
+          args=(--shards "$SHARDS" --refresh-days "$REFRESH_DAYS" --out work/plan.json)
+          [ -f state/services.sqlite ] && args+=(--prev state/services.sqlite)
+          [ -n "$COUNTRIES" ] && args+=(--country "$COUNTRIES")
+          [ "$FORCE" = "true" ] && args+=(--force)
+          python catalog/crawl.py plan "${args[@]}" | tee work/plan.txt
+
+      - name: Time budget
+        id: budget
+        run: |
+          n=$(jq '.shards | length' work/plan.json)
+          budget=$BUDGET
+          [ "$budget" -gt 300 ] && budget=300
+          if [ "$MAX_TOTAL" -gt 0 ] && [ "$n" -gt 0 ]; then
+            cap=$(( MAX_TOTAL / n - 40 ))
+            [ "$cap" -lt 20 ] && cap=20
+            [ "$cap" -lt "$budget" ] && budget=$cap
+          fi
+          echo "budget=$budget" >> "$GITHUB_OUTPUT"
+          echo "step_timeout=$(( budget + 25 ))" >> "$GITHUB_OUTPUT"
+          echo "job_timeout=$(( budget + 40 ))" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Crawl plan"
+            echo
+            echo '```'
+            cat work/plan.txt
+            echo '```'
+            echo
+            echo "Each shard may crawl $budget min; worst case $n shard(s) x $(( budget + 40 )) = $(( n * (budget + 40) )) Actions minutes."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: work/plan.json
+          retention-days: 7
+
+      - name: Upload the previous state for the merge
+        if: steps.plan.outputs.has_work == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: previous-state
+          path: state
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Nothing to do - keep the state alive
+        # Artifacts expire; re-saving the state keeps the next run's starting
+        # point and the done list from being lost.
+        if: steps.plan.outputs.has_work == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrape-state
+          path: state
+          retention-days: 90
+          if-no-files-found: ignore
+
+  crawl:
+    needs: plan
+    if: needs.plan.outputs.has_work == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.job_timeout) }}
+    strategy:
+      fail-fast: false # one shard failing must not stop the others
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: "crawl shard ${{ matrix.shard }}: ${{ matrix.countries }}"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: work
+
+      - name: Crawl
+        id: crawl
+        # Cut off after the budget plus 25 minutes, long after the crawler
+        # itself has stopped on its own; the upload below still runs.
+        timeout-minutes: ${{ fromJSON(needs.plan.outputs.step_timeout) }}
+        run: |
+          set -o pipefail # a crashing crawler must not hide behind tee
+          python -u catalog/crawl.py run \
+            --plan work/plan.json --shard ${{ matrix.shard }} \
+            --db work/shard-${{ matrix.shard }}.sqlite \
+            --deadline-minutes ${{ needs.plan.outputs.budget }} | tee work/crawl-${{ matrix.shard }}.log
+          {
+            echo "## Shard ${{ matrix.shard }}: ${{ matrix.countries }}"
+            echo
+            tail -n 1 work/crawl-${{ matrix.shard }}.log
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the shard database
+        if: always() # also after a failure, a timeout or a cancellation
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: |
+            work/shard-${{ matrix.shard }}.sqlite
+            work/crawl-${{ matrix.shard }}.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  merge:
+    needs: [plan, crawl]
+    # Also when a shard failed or was cancelled: what the others did is kept.
+    if: always() && needs.plan.outputs.has_work == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download the previous state
+        uses: actions/download-artifact@v4
+        continue-on-error: true # the first run has none
+        with:
+          name: previous-state
+          path: state
+
+      - name: Download the shards
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: shard-*
+          path: shards
+
+      - name: Merge
+        run: |
+          mkdir -p out state
+          prev=()
+          [ -f state/services.sqlite ] && prev=(--prev state/services.sqlite)
+          python catalog/crawl.py merge "${prev[@]}" --out out/services.sqlite \
+            $(ls shards/shard-*/shard-*.sqlite 2>/dev/null | sort -V)
+          python catalog/crawl.py progress --db out/services.sqlite --out-dir out \
+            --refresh-days "$REFRESH_DAYS"
+          {
+            echo "## Result"
+            echo
+            python - <<'PY'
+          import sqlite3
+          con = sqlite3.connect("out/services.sqlite")
+          print("| Outcome | Services | Layers |")
+          print("|---|---|---|")
+          for status, n, layers in con.execute(
+              "SELECT status, COUNT(*), COALESCE(SUM(layer_count), 0) FROM service GROUP BY status"
+          ):
+              print(f"| {status} | {n} | {layers} |")
+          PY
+            echo
+            head -n 6 out/PROGRESS.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the state for the next run
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrape-state
+          path: |
+            out/services.sqlite
+            out/progress.json
+            out/PROGRESS.md
+          retention-days: 90
