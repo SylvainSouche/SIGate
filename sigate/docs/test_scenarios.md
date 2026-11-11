@@ -551,6 +551,35 @@ Directly answers a real reported failure ("Could not export the clipped area: Co
 
 ---
 
+## TC12e — Country switch loads ahead; cache; slow server (0.1.1)
+
+Needs a real QGIS and real network. Open the Python console's Log Messages panel (SIGate tag) first.
+
+1. Open the Data Source Manager on **SIGate WFS**; leave the country on "All countries". Expected: only the selected connection's list loads; nothing else is requested.
+2. Choose **France** in the country picker, wait 30-60 seconds, then switch to **SIGate WM(T)S** and to **SIGate Bulk Download**. Expected: their lists appear at once (or after waiting for a load still under way - never a second request for the same list); the connections shown are France's.
+3. Choose **Switzerland**, then straight away **France** again. Expected: no error; the Swiss loads still queued when you switched back are dropped (a request already running finishes).
+4. Open a tab for a connection you loaded more than 15 minutes ago (or restart QGIS). Expected: it is asked again.
+5. Edit one of your own connections (change its address) and reopen it. Expected: the new address is used, not the cached list.
+6. Disconnect the network, choose a country and open a tab for a service not yet loaded. Expected: after the timeout the status line says "Could not load the layers: ..." (not "0 layer(s) found"); reconnect and select the connection again: it loads.
+7. Open QGIS's Log Messages: failures are logged under SIGate with the address.
+8. **Nothing blocks (0.1.2).** With a cold start (restart QGIS, "All countries"), open **SIGate WFS** and, while the status line says "Loading feature types...", drag the Data Source Manager window, switch to another category and back, open the country drop-down and pick another country. Expected: the window never freezes; the list fills in by itself when the answer arrives. Pick a connection, then another one straight away: the list shown at the end is the second one's, even if the first one's server answers last.
+9. Select a layer and click **Query features**, then pick another layer before the rows arrive. Expected: no rows from the first layer appear under the second. On **SIGate ArcGIS REST**, select a layer: the status line says "Reading the layer..." and the layer's field count appears when it arrives; clicking **Query features** before then says "Still reading the layer, one moment...".
+
+## TC12f — WCS tab (0.1.5)
+
+Needs a real QGIS and real network. Open the Log Messages panel (SIGate tag) first.
+
+1. Open the Data Source Manager and choose **SIGate WCS**. Expected: the connection is Iceland's Landmælingar Íslands (the only built-in WCS source); after a moment the status line says "23 coverage(s) found". The window stays usable while it loads.
+2. Type `air` in the filter. Expected: the list narrows to the air-density and power-density coverages. Select **ISL_air-density_50m_3057**. Expected: the text under the list shows CRS EPSG:3057, 9,580 x 7,678 pixels, a pixel size of about 147, one band, and formats including GeoTIFF; Format is preselected on GeoTIFF; Pixel size starts at about 147.
+3. Pan the map canvas to Iceland (any scale), keep **Map view**. Expected: the line under the options gives a pixel count and an uncompressed size (for example "300 x 200 pixels, about 240.0 kB uncompressed") and **Download GeoTIFF...** is enabled. Zoom the map to somewhere far from Iceland and reselect the coverage (or toggle Whole coverage and back). Expected: the line says the bbox is outside the coverage and Download is disabled.
+4. Choose **Whole coverage** and set the pixel size to 1. Expected: the line says the request is more than max_pixels (25 million), and Download is disabled. Set the pixel size to 500: Download is enabled again.
+5. Back on **Map view** over Iceland, click **Download GeoTIFF...**, choose a file. Expected: the status line says "Downloading..." and the window stays usable; then "Saved <file> (... pixels, ...)"; a layer named after the file appears in a group named after the source; the file opens in another GIS as a GeoTIFF with the pixel values (check one value against the legend of the coverage).
+6. Untick **Add the downloaded file to the map** and download again. Expected: the file is written, no layer added.
+7. Click **Add to map (live WCS)**. **This is the unverified path.** Expected either a raster layer that draws, or QGIS's own error message that it cannot open the layer. Report which, with the text of any error and the version of QGIS: it settles whether this button can stay.
+8. Switch country to France while a coverage is selected. Expected: the list clears (no WCS connection for France), no error.
+
+---
+
 ## TC13 — Uninstall
 1. Disable or uninstall SIGate via the Plugin Manager.
 2. Reopen Data Source Manager.

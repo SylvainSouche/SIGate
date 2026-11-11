@@ -5,10 +5,11 @@ protocol. Wraps the gateway modules; adds nothing that needs Qt or QGIS.
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-from ..gateways import arcgis_rest, atom, wfs, wmts_wms
+from ..gateways import arcgis_rest, atom, wcs, wfs, wmts_wms
 from ..sources.store import GatewayConfig
 from .errors import ProtocolNotSupported, ServiceError, SigateError
 from .models import (
+    KIND_COVERAGE,
     KIND_FILE,
     KIND_IMAGE,
     KIND_TILES,
@@ -19,7 +20,7 @@ from .models import (
 
 FetchFunction = Callable[[str], bytes]
 
-SUPPORTED = ("wmts_wms", "wfs", "arcgis_rest", "atom")
+SUPPORTED = ("wmts_wms", "wfs", "wcs", "arcgis_rest", "atom")
 
 
 def default_fetch_for(gateway: GatewayConfig) -> Optional[FetchFunction]:
@@ -45,6 +46,11 @@ def list_layers(
 ) -> Tuple[str, List[LayerEntry], Dict]:
     """Returns (protocol found, layers, private detail). The detail carries
     what a later step needs (the WMTS tile matrix sets); callers keep it."""
+    if connection.protocol in ("stac", "geonorge_catalog"):
+        raise ProtocolNotSupported(
+            f"a {connection.protocol!r} connection is a catalog of files, not a "
+            "list of layers: browse it with session.browse()"
+        )
     if connection.protocol not in SUPPORTED:
         raise ProtocolNotSupported(
             f"listing layers is not available for {connection.protocol!r} connections yet"
@@ -54,6 +60,8 @@ def list_layers(
             return _wmts_wms(connection, gateway, fetch, lang)
         if connection.protocol == "wfs":
             return _wfs(connection, gateway, fetch)
+        if connection.protocol == "wcs":
+            return _wcs(connection, gateway, fetch)
         if connection.protocol == "arcgis_rest":
             return _arcgis(connection, gateway, fetch)
         return _atom(connection, gateway, fetch, force_large)
@@ -135,6 +143,27 @@ def _wfs(connection, gateway, fetch):
         for t in types
     ]
     return "wfs", out, {}
+
+
+def _wcs(connection, gateway, fetch):
+    coverages = wcs.wcs_get_capabilities(gateway.base_url, fetch=fetch)
+    out = [
+        LayerEntry(
+            connection_id=connection.id,
+            name=c.name,
+            title=c.title,
+            protocol="wcs",
+            kind=KIND_COVERAGE,
+            extra={
+                "description": c.description,
+                "bbox_wgs84": ",".join(str(v) for v in c.bbox_wgs84)
+                if c.bbox_wgs84
+                else "",
+            },
+        )
+        for c in coverages
+    ]
+    return "wcs", out, {}
 
 
 def _arcgis(connection, gateway, fetch):

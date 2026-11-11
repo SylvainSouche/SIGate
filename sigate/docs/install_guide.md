@@ -34,16 +34,22 @@ SIGate is not yet published on the official QGIS Plugin Repository. Until it is,
 ## Verifying the install
 
 1. Open **Layer → Data Source Manager…** (or the equivalent toolbar button).
-2. You should see three new categories in the left-hand list, alongside QGIS's built-in ones (Vector, Raster, WMS/WMTS, etc.):
+2. You should see five new categories in the left-hand list, alongside QGIS's built-in ones (Vector, Raster, WMS/WMTS, etc.):
    - **SIGate WMS/WMTS**
    - **SIGate Bulk Download**
    - **SIGate WFS**
+   - **SIGate ArcGIS REST**
+   - **SIGate WCS**
 
 If none of these appear, check the **Python console** (**Plugins → Python Console**) for an error message from SIGate's `initGui()`, and confirm the plugin is actually enabled in the Plugin Manager's Installed tab.
 
+## Using the API without QGIS (optional)
+
+SIGate's service layer is plain Python with no dependencies. From a clone of the repository, `pip install .` installs `sigate.api` and `sigate.controllers` (not the QGIS screens) and a `sigate-api` command; then `sigate-api --help`, or `python3 -m sigate.api --help`. Inside QGIS no extra step is needed: `import sigate.api` works from the Python console and from other plugins once SIGate is installed. The guide is `docs/api.md`.
+
 ## Uninstalling
 
-**Plugins → Manage and Install Plugins… → Installed**, select **SIGate**, click **Uninstall Plugin**. The three Data Source Manager categories disappear immediately without needing to restart QGIS.
+**Plugins → Manage and Install Plugins… → Installed**, select **SIGate**, click **Uninstall Plugin**. The four Data Source Manager categories disappear immediately without needing to restart QGIS.
 
 ## Troubleshooting
 

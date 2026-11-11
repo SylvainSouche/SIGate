@@ -7,6 +7,7 @@ from qgis.gui import QgsGui
 
 from .ui.arcgis_rest_provider import ArcGisRestSourceSelectProvider
 from .ui.bulk_listing_provider import BulkListingSourceSelectProvider
+from .ui.wcs_provider import WcsSourceSelectProvider
 from .ui.wfs_provider import WfsSourceSelectProvider
 from .ui.wmts_wms_provider import WmtsWmsSourceSelectProvider
 
@@ -24,6 +25,7 @@ class SigatePlugin:
             BulkListingSourceSelectProvider(),
             WfsSourceSelectProvider(),
             ArcGisRestSourceSelectProvider(),
+            WcsSourceSelectProvider(),
         ):
             registry.addProvider(provider)
             self._providers.append(provider)

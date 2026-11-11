@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "sigate"
 # Not kept in automatic sync with metadata.txt's own version - nothing
@@ -5,9 +9,24 @@ name = "sigate"
 # this field at all; metadata.txt's version is the sole authoritative
 # one (see make increment). Updated here periodically so it doesn't
 # drift too far, but treat it as approximate, not load-bearing.
-version = "0.0.84"
+version = "0.1.5"
 description = "QGIS plugin: browse and download geospatial data from national mapping agencies via QGIS's Data Source Manager."
 requires-python = ">=3.9"
+license = { text = "BSD-3-Clause" }
+authors = [{ name = "Sylvain Souche" }]
+# The service layer (sigate.api, sigate.controllers) needs nothing beyond the
+# standard library; the QGIS parts (sigate.ui, sigate.qgis_adapter) need QGIS.
+dependencies = []
+
+[project.scripts]
+sigate-api = "sigate.api.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["sigate", "sigate.*"]
+exclude = ["sigate.tests", "sigate.tests.*", "sigate.docs"]
+
+[tool.setuptools.package-data]
+sigate = ["metadata.txt", "icon.png", "LICENSE", "i18n/*", "api/reference.md"]
 
 [tool.ruff]
 target-version = "py39"

@@ -18,7 +18,9 @@ from ..sources.store import (
     AuthConfig,
     GatewayConfig,
     SourceConfig,
+    add_or_replace_source,
     load_user_overrides,
+    merged_sources,
     save_user_overrides,
 )
 from .errors import ConnectionNotFound, ReadOnlyConnection, SigateError
@@ -26,6 +28,7 @@ from .models import Connection
 
 
 def connection_id(source_key: str, gateway_type: str, index: int) -> str:
+    """The stable id of a connection: the source key, the gateway type and the index among that source's gateways of the type, e.g. 'ign_fr:wfs:0'."""
     return f"{source_key}:{gateway_type}:{index}"
 
 
@@ -39,6 +42,8 @@ def _slug(text: str) -> str:
 
 
 class ConnectionRegistry:
+    """The recorded connections: the ones that ship with SIGate (read-only) plus the ones the user added, which are kept as JSON under `data_dir` (None keeps them in memory only). It never touches the network. SigateApi wraps it; use it directly only to manage whole sources."""
+
     def __init__(
         self, data_dir=None, seed_sources: Optional[Iterable[SourceConfig]] = None
     ) -> None:
@@ -65,9 +70,28 @@ class ConnectionRegistry:
 
     def sources(self) -> List[SourceConfig]:
         """Seed sources, with any user source of the same key replacing it."""
-        user = self._user_sources()
-        user_keys = {s.key for s in user}
-        return [s for s in self._seed if s.key not in user_keys] + user
+        if self._data_dir is None:
+            user = list(self._memory)
+            keys = {s.key for s in user}
+            return [s for s in self._seed if s.key not in keys] + user
+        return merged_sources(self._seed, self._data_dir)
+
+    def is_user_source(self, key: str) -> bool:
+        """True for a source the user added or overrode (so it can be
+        edited and deleted); False for one that ships with SIGate."""
+        return any(s.key == key for s in self._user_sources())
+
+    def save_source(self, source: SourceConfig) -> None:
+        """Adds a whole source (all its gateways), or replaces the user's
+        source of the same key."""
+        if self._data_dir is None:
+            self._memory = [s for s in self._memory if s.key != source.key] + [source]
+        else:
+            add_or_replace_source(self._data_dir, source)
+
+    def remove_source(self, key: str) -> None:
+        """Removes a user source by key; a built-in one is not touched."""
+        self._save_user_sources([s for s in self._user_sources() if s.key != key])
 
     # ------------------------------------------------------------- browse
 
@@ -97,6 +121,7 @@ class ConnectionRegistry:
         return out
 
     def all(self) -> List[Connection]:
+        """Every connection, built-in first."""
         seed_keys = {s.key for s in self._seed}
         user_keys = {s.key for s in self._user_sources()}
         result = []
@@ -106,9 +131,11 @@ class ConnectionRegistry:
         return result
 
     def countries(self) -> List[str]:
+        """The countries that have a connection, sorted, in their canonical English name."""
         return sorted({c.country for c in self.all()}, key=_fold)
 
     def organisations(self, country: Optional[str] = None) -> List[str]:
+        """The organisations that have a connection, optionally only in one country."""
         wanted = canonical_country(country) if country else None
         return sorted(
             {c.organisation for c in self.all() if not wanted or c.country == wanted},
@@ -124,6 +151,7 @@ class ConnectionRegistry:
         text: Optional[str] = None,
         builtin: Optional[bool] = None,
     ) -> List[Connection]:
+        """The connections matching every filter given (protocol, country, organisation, text, builtin); text is looked for, ignoring case and accents, in the name, organisation, country and address."""
         wanted_country = (canonical_country(country) or country) if country else None
         needle = _fold(text) if text else None
         out = []
@@ -144,12 +172,14 @@ class ConnectionRegistry:
         return out
 
     def get(self, connection_id_: str) -> Connection:
+        """The connection with this id; raises ConnectionNotFound."""
         for c in self.all():
             if c.id == connection_id_:
                 return c
         raise ConnectionNotFound(connection_id_)
 
     def gateway_of(self, connection_id_: str) -> Tuple[SourceConfig, GatewayConfig]:
+        """The (source, gateway) configuration behind a connection id; raises ConnectionNotFound."""
         connection = self.get(connection_id_)
         for source in self.sources():
             if source.key == connection.source_key:
@@ -171,6 +201,7 @@ class ConnectionRegistry:
         auth: Optional[AuthConfig] = None,
         extra: Optional[Dict[str, str]] = None,
     ) -> Connection:
+        """Adds a user connection (one source with one gateway) and returns it. Raises SigateError if the name or address is empty."""
         if not display_name.strip() or not base_url.strip():
             raise SigateError("a connection needs a name and an address")
         taken = {s.key for s in self.sources()}
@@ -195,6 +226,7 @@ class ConnectionRegistry:
         return self.get(connection_id(key, protocol, 0))
 
     def remove(self, connection_id_: str) -> None:
+        """Removes a user connection (its whole source); raises ReadOnlyConnection for a built-in one."""
         connection = self.get(connection_id_)
         if connection.builtin:
             raise ReadOnlyConnection(connection_id_)

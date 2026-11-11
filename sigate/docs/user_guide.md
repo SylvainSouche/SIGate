@@ -106,6 +106,36 @@ Dates are shown as ISO dates. The tab does not download files: it adds live laye
 
 ---
 
+## SIGate WCS
+
+For *coverages*: rasters whose pixels are data (elevation, wind speed, land cover, ground motion) rather than a picture. Unlike a WMS, a WCS gives you the values, so you can analyse them in QGIS. A coverage can be huge, which is why this tab always downloads a **piece** of it.
+
+1. Pick a connection (a country that offers WCS; today Iceland's Landmælingar Íslands). The list shows the service's coverages; the filter box narrows it, and every word you type must match.
+2. Select a coverage: its CRS, size in pixels, pixel size, bands and formats appear under the list.
+3. Choose the **Area**: the **Map view** (what the map canvas shows now, converted to the coverage's CRS) or the **Whole coverage**. Choose the **Pixel size**, in the units of the coverage's CRS (metres for most; it starts at the coverage's own). The line under the options says how many pixels that makes and roughly how big it is uncompressed *before* anything is downloaded. If the map view is outside the coverage, or the cut would exceed 25 million pixels, the line says so and **Download GeoTIFF...** stays disabled: zoom in or make the pixel size larger.
+4. **Download GeoTIFF...** asks where to save the file, downloads the piece in the background (the window stays usable) and, if **Add the downloaded file to the map** is ticked, adds it to the project in a group named after the source.
+5. **Add to map (live WCS)** instead hands the coverage to QGIS's own WCS provider, which reads it as you pan and zoom. This depends on QGIS's provider accepting the service: **it has not been verified for these services**. If QGIS does not open the layer, use the download, which always works with a normal raster layer.
+
+The pixels are the service's values resampled to the pixel size you ask for (nearest neighbour unless the service chooses otherwise). The tab does not choose a band or style: a coverage with several bands is downloaded whole.
+
+---
+
+## Switching countries and tabs
+
+Opening a tab asks the chosen service for its list of layers (or its first page of files), and some services are slow: the large national capabilities documents can take a few seconds, occasionally much longer.
+
+To hide that wait, **choosing a country in a connection list starts loading that country's services in the background** - one request at a time to each server, so no server is hammered, and several servers in parallel. When you then open a tab, its list is usually already there; if it is still being loaded, the tab waits for that load to finish instead of asking the server again. Choose another country and the loads still queued for the previous one are dropped at once (a request already under way is left to finish); the new country's loads queue behind it. "All countries" loads nothing ahead.
+
+What has been loaded is kept for 15 minutes and shared by the five tabs. Editing, adding or deleting a connection discards what was kept for it. If a service does not answer, the tab says so ("Could not load the layers: ...") and trying again asks the service again. Nothing in SIGate makes QGIS wait for a server: switching a country, a connection or a layer, paging, querying and searching all happen in the background. The status line under the list says what is going on ("Loading...", "Querying..."), and if you choose something else meanwhile, the answer to the earlier choice is thrown away when it arrives.
+
+---
+
+## Using SIGate from other code
+
+Other QGIS plugins and Python scripts can use the same service layer the tabs use - to search the sources, open a layer in the project, read or export features, or download files - without opening any SIGate screen. See `docs/api.md` for the guide with examples, `python3 -m sigate.api --help` for the command line, and `python3 -m sigate.api reference` for every public name.
+
+---
+
 ## Settings
 
 Open SIGate's settings dialog to configure:

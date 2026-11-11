@@ -41,3 +41,11 @@ htmlcov/
 # Service catalog: raw cached capabilities documents (rebuilt by catalog/build_catalog.py)
 catalog/cache/
 catalog/documents/**/*.pdf
+build/
+*.egg-info/
+
+# Service discovery results (catalog/eu_harvest.py): regenerated from the portal; the report is kept instead
+catalog/eu_services.sqlite
+
+# Local crawl output (catalog/crawl.py); on GitHub this is the scrape-state artifact
+catalog/crawl_state/

@@ -10,6 +10,7 @@ import csv
 import io
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+import json
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from .atom import http_get as _default_http_get
@@ -445,6 +446,47 @@ def wfs_get_features(
     _check_for_exception_report(raw)
     fieldnames, rows = wfs_parse_gml_fallback(raw, typename)
     return raw, fieldnames, rows, "gml (best-effort parse)", url
+
+
+OUTPUT_FORMAT_GEOJSON = "application/json"
+
+
+def wfs_get_features_geojson(
+    base_url,
+    typename,
+    count=200,
+    start_index=0,
+    bbox=None,
+    cql_filter=None,
+    srsname=None,
+    fetch=None,
+):
+    """One page of features as GeoJSON, geometry included: the parsed
+    FeatureCollection (a dict). Raises WfsServerException for an exception
+    report and ValueError when the server answers something that is not
+    JSON (not every WFS offers GeoJSON output)."""
+    fetch = fetch or _default_http_get
+    url = wfs_build_getfeature_url(
+        base_url,
+        typename,
+        count,
+        start_index,
+        bbox,
+        output_format=OUTPUT_FORMAT_GEOJSON,
+        cql_filter=cql_filter,
+        srsname=srsname,
+    )
+    raw = fetch(url)
+    if raw.lstrip()[:1] == b"<":
+        _check_for_exception_report(raw)
+        raise ValueError("the server does not offer GeoJSON output")
+    try:
+        payload = json.loads(raw)
+    except ValueError as e:
+        raise ValueError("the server's answer is not GeoJSON") from e
+    if not isinstance(payload, dict) or "features" not in payload:
+        raise ValueError("the server's answer is not a GeoJSON FeatureCollection")
+    return payload
 
 
 def wfs_fetch_all_pages(

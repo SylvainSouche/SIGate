@@ -15,18 +15,16 @@ A difference worth remembering: that provider takes its filter as an
 `sql=` where clause in the connection string (confirmed live: it narrowed
 a 4,091-feature layer to 292), not the `filter=` parameter the native WFS
 provider uses - an unknown `filter=` is silently ignored.
+
+Structure: this module is the view. What the tab does - the selected layer,
+the filter, the page, what "Add to map" resolves to - lives in
+sigate.controllers.features.FeatureBrowser, working through sigate.api; the
+canvas box comes from sigate.qgis_adapter. The widget keeps the attribute
+names its tests use as properties over the controller.
 """
 
-from typing import Callable, Dict, List, Optional
+from typing import Callable, List, Optional
 
-from qgis.core import (
-    Qgis,
-    QgsCoordinateReferenceSystem,
-    QgsCoordinateTransform,
-    QgsDataSourceUri,
-    QgsMessageLog,
-    QgsProject,
-)
 from qgis.gui import QgsAbstractDataSourceWidget
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
@@ -43,42 +41,20 @@ from qgis.PyQt.QtWidgets import (
     QTreeWidgetItem,
     QVBoxLayout,
 )
-from qgis.utils import iface
 
-from sigate.gateways.arcgis_rest import (
-    DEFAULT_PAGE_SIZE,
-    ArcGisLayerDetail,
-    ArcGisService,
-    arcgis_count,
-    arcgis_get_layer,
-    arcgis_get_service,
-    arcgis_query_rows,
-    arcgis_service_url,
-    build_object_id_filter,
-)
+from sigate.api.layers import default_fetch_for
+from sigate.api.uris import ARCGIS_FEATURE_PROVIDER_KEY  # noqa: F401
+from sigate.api.uris import arcgis_feature_uri as build_afs_uri  # noqa: F401
+from sigate.controllers import FeatureBrowser
+from sigate.gateways.arcgis_rest import DEFAULT_PAGE_SIZE
+from sigate.qgis_adapter import BackgroundRunner, canvas_bbox, make_api, shared_api
 
 from . import settings as sigate_settings
 from .connection_manager import ConnectionManager
 from .layer_groups import emit_in_scope, group_scope
 from .query_builder_dialog import QueryBuilderDialog
 
-ARCGIS_FEATURE_PROVIDER_KEY = "arcgisfeatureserver"
 GATEWAY_TYPE = "arcgis_rest"
-
-
-def build_afs_uri(
-    layer_url: str, epsg: Optional[str], where: Optional[str] = None
-) -> str:
-    """A connection string for QGIS's native ArcGIS provider. The filter
-    goes in `sql=` (see the module docstring), and the layer's own CRS is
-    stated explicitly rather than left to the provider to guess."""
-    uri = QgsDataSourceUri()
-    uri.setParam("url", layer_url)
-    if epsg:
-        uri.setParam("crs", epsg)
-    if where:
-        uri.setSql(where)
-    return uri.uri(False)
 
 
 # @impl 0f87-6aee-df90-dfa4
@@ -96,18 +72,92 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
         else:
             super().__init__(parent, fl, widget_mode)
         self.fetch = fetch
-        self.service: Optional[ArcGisService] = None
-        self.layer_detail: Optional[ArcGisLayerDetail] = None
-        self.query_fieldnames: List[str] = []
-        self.query_rows: List[Dict[str, str]] = []  # what is displayed
-        self._all_query_rows: List[Dict[str, str]] = []  # the raw current page
-        self.query_offset = 0
-        self.total_count: Optional[int] = None
-        self._more_available = False
-        # Raw where-clause text; "" means no filter.
-        self._active_filter_text = ""
+        self.session = None
+        self.browser = FeatureBrowser(None)
+        self._layers = []  # LayerEntry of the connected service
+        # Anything that asks a service runs here, off the interface thread.
+        self._bg = BackgroundRunner(self)
         self._build_ui()
         self._load_initial_connection()
+
+    def _api(self):
+        """The cached API the tabs share, unless a test injected its own
+        transport: then a private one (no cache) over the connection list
+        this tab's manager reads."""
+        if self.fetch is None:
+            return shared_api()
+        return make_api(
+            data_dir=self.connection_manager.data_dir_provider(),
+            fetch_factory=self._transport_for,
+            cache_ttl=0,
+        )
+
+    @property
+    def api(self):
+        return self._api()
+
+    def _prefetch_country(self, country) -> None:
+        """The country in the lists changed: load that country's services in
+        the background, dropping the previous country's queue. A tab opened
+        later finds its listing ready, or waits for the one in flight."""
+        if self.fetch is not None or not country:
+            return
+        api = shared_api()
+        if api.prefetch_enabled:
+            api.prefetch(country=country)
+
+    def _transport_for(self, gateway):
+        """The injected `fetch` (read at call time), else the API's default
+        for the gateway."""
+        if self.fetch is not None:
+            return self.fetch
+        return default_fetch_for(gateway)
+
+    # --------------------------------------- state kept by the controller
+
+    @property
+    def _active_filter_text(self) -> str:
+        return self.browser.filter_text
+
+    @_active_filter_text.setter
+    def _active_filter_text(self, value: str) -> None:
+        self.browser.filter_text = value
+
+    @property
+    def query_fieldnames(self) -> List[str]:
+        return self.browser.fieldnames
+
+    @query_fieldnames.setter
+    def query_fieldnames(self, value) -> None:
+        self.browser.fieldnames = list(value)
+
+    @property
+    def query_rows(self) -> List[dict]:
+        return self.browser.rows
+
+    @query_rows.setter
+    def query_rows(self, value) -> None:
+        self.browser.rows = list(value)
+
+    @property
+    def _all_query_rows(self) -> List[dict]:
+        return self.browser.all_rows
+
+    @_all_query_rows.setter
+    def _all_query_rows(self, value) -> None:
+        self.browser.all_rows = list(value)
+
+    @property
+    def query_offset(self) -> int:
+        return self.browser.start_index
+
+    @property
+    def total_count(self) -> Optional[int]:
+        return self.browser.total
+
+    @property
+    def layer_detail(self):
+        return self.browser.detail
 
     # ------------------------------------------------------------------ UI
 
@@ -122,6 +172,7 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
             parent=self,
         )
         self.connection_manager.connectionChanged.connect(self._on_connection_changed)
+        self.connection_manager.countryChanged.connect(self._prefetch_country)
         source_row.addWidget(self.connection_manager)
         layout.addLayout(source_row)
 
@@ -211,9 +262,15 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
     def _set_status(self, text: str) -> None:
         self.status_label.setText(text)
 
+    def _log(self, message: str) -> None:
+        from qgis.core import Qgis, QgsMessageLog
+
+        QgsMessageLog.logMessage(message, "SIGate", Qgis.MessageLevel.Warning)
+
     # ------------------------------------------------------------ connection
 
     def _load_initial_connection(self) -> None:
+        self._prefetch_country(self.connection_manager.current_country())
         self._on_connection_changed(self.connection_manager.current_connection())
 
     def _current_gateway(self):
@@ -222,41 +279,59 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
         # offers several services of this type.
         return self.connection_manager.current_gateway()
 
+    def _cancel_pending(self) -> None:
+        """Drops the answers of requests still under way: they were for a
+        connection or layer that is no longer the one selected."""
+        for key in ("query", "detail"):
+            self._bg.cancel(key)
+
     def _on_connection_changed(self, source) -> None:
+        """Lists the layers of the selected service in the background: the
+        window stays usable, and a newer choice supersedes an older one."""
         if source is None:
             return
+        connection_id = self.connection_manager.current_connection_id()
         gateway = self._current_gateway()
-        if gateway is None:
+        if connection_id is None or gateway is None:
             return
-        try:
-            self.service = arcgis_get_service(gateway.base_url, fetch=self.fetch)
-        except Exception as e:
-            self.service = None
-            self._set_status(self.tr("Failed to load the service: {}").format(e))
-            QgsMessageLog.logMessage(
-                f"Failed to load ArcGIS REST service {gateway.base_url!r}: {e!r}",
-                "SIGate",
-                Qgis.MessageLevel.Warning,
-            )
+        self._cancel_pending()
+        self.session = None
+        self.browser = FeatureBrowser(None)
+        self._layers = []
         self._apply_layer_filter()
-        if self.service is not None:
-            self._set_status(
-                self.tr("{} layer(s) found").format(
-                    len(self.service.queryable_layers())
-                )
-            )
+        self._set_status(self.tr("Loading layers..."))
+        api = self._api()
+
+        def work():
+            session = api.session(connection_id)
+            return session, session.layers()
+
+        def done(result):
+            self.session, self._layers = result
+            self.browser = FeatureBrowser(self.session)
+            self._apply_layer_filter()
+            self._set_status(self.tr("{} layer(s) found").format(len(self._layers)))
+
+        def failed(e):
+            self._apply_layer_filter()
+            self._set_status(self.tr("Failed to load the service: {}").format(e))
+            self._log(f"Failed to load ArcGIS REST service {gateway.base_url!r}: {e!r}")
+
+        self._bg.run("connection", work, done, failed)
+
+    @staticmethod
+    def _label_of(layer) -> str:
+        return f"{layer.path} › {layer.title}" if layer.path else layer.title
 
     def _apply_layer_filter(self) -> None:
         needle = self.layer_filter_edit.text().strip().lower()
         self.list_widget.clear()
-        if self.service is None:
-            return
-        for layer in self.service.queryable_layers():
-            label = self.service.path_for(layer)
+        for layer in self._layers:
+            label = self._label_of(layer)
             if needle and needle not in label.lower():
                 continue
             item = QListWidgetItem(label)
-            item.setData(Qt.ItemDataRole.UserRole, layer.id)
+            item.setData(Qt.ItemDataRole.UserRole, int(layer.name))
             self.list_widget.addItem(item)
 
     # ---------------------------------------------------------------- layer
@@ -267,40 +342,49 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
 
     def _on_layer_changed(self, _current, _previous) -> None:
         """A different layer means a different schema: clears every piece
-        of state tied to the previous layer's results, then reads the new
-        layer's own description (fields, geometry type, CRS)."""
-        self._active_filter_text = ""
-        self._all_query_rows = []
-        self.query_offset = 0
-        self.total_count = None
-        self.layer_detail = None
+        of state tied to the previous layer's results (the controller does),
+        then reads the new layer's own description (fields, geometry type,
+        CRS) in the background."""
+        self._cancel_pending()
         self._render_results([], [])
         self.page_label.setText(self.tr("Not queried yet"))
         self._update_filter_status_label()
         self.layer_info_label.setText("")
         layer_id = self._current_layer_id()
-        gateway = self._current_gateway()
-        if layer_id is None or gateway is None:
+        if layer_id is None or self.session is None:
+            self.browser.reset()
+            self.browser.detail = None
+            self.browser.layer = None
             return
         try:
-            self.layer_detail = arcgis_get_layer(
-                gateway.base_url, layer_id, fetch=self.fetch
-            )
+            self.browser.select_layer(str(layer_id), load_detail=False)
         except Exception as e:
             self._set_status(self.tr("Failed to read the layer: {}").format(e))
+            self._log(f"Failed to read ArcGIS layer {layer_id}: {e!r}")
             return
-        detail = self.layer_detail
-        if not detail.can_query:
-            self._set_status(self.tr("This layer cannot be queried."))
-            return
-        self.layer_info_label.setText(
-            self.tr("{} — {} — {} — {} field(s)").format(
-                detail.name.strip(),
-                detail.geometry_type.replace("esriGeometry", "") or "?",
-                detail.epsg or "?",
-                len(detail.fields),
+        session = self.session
+        self._set_status(self.tr("Reading the layer..."))
+
+        def done(detail):
+            self.browser.set_detail(detail)
+            if not detail.queryable:
+                self._set_status(self.tr("This layer cannot be queried."))
+                return
+            self._set_status(self.tr("{} layer(s) found").format(len(self._layers)))
+            self.layer_info_label.setText(
+                self.tr("{} — {} — {} — {} field(s)").format(
+                    detail.title,
+                    detail.geometry_type or "?",
+                    detail.crs or "?",
+                    len(detail.field_names),
+                )
             )
-        )
+
+        def failed(e):
+            self._set_status(self.tr("Failed to read the layer: {}").format(e))
+            self._log(f"Failed to read ArcGIS layer {layer_id}: {e!r}")
+
+        self._bg.run("detail", lambda: session.describe(str(layer_id)), done, failed)
 
     def _update_filter_status_label(self) -> None:
         if self._active_filter_text:
@@ -312,39 +396,48 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
 
     # --------------------------------------------------------------- filter
 
-    def _on_filter_button_clicked(self) -> None:
-        layer_id = self._current_layer_id()
-        if layer_id is None or self.layer_detail is None:
+    def _layer_ready(self) -> bool:
+        """True when a layer is selected and its description has arrived;
+        otherwise says why not."""
+        if self._current_layer_id() is None:
             QMessageBox.information(
                 self,
                 self.tr("No layer selected"),
                 self.tr("Select a layer first."),
             )
+            return False
+        if self.layer_detail is None:
+            self._set_status(self.tr("Still reading the layer, one moment..."))
+            return False
+        return True
+
+    def _on_filter_button_clicked(self) -> None:
+        if not self._layer_ready():
             return
         if not self.query_fieldnames:
-            self.query_offset = 0
-            self._run_query(0)
+            self._run_query(0, then=self._open_filter_dialog)
+        else:
+            self._open_filter_dialog()
+
+    def _open_filter_dialog(self) -> None:
         dialog = QueryBuilderDialog(self)
         dialog.set_fields_and_rows(
-            self.layer_detail.text_fieldnames or self.query_fieldnames,
+            list(self.layer_detail.text_field_names) or self.query_fieldnames,
             self._all_query_rows,
         )
         if self._active_filter_text:
             dialog.set_expression_text(self._active_filter_text)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        self._active_filter_text = dialog.expression_text().strip()
+        self.browser.set_filter(dialog.expression_text())
         self._update_filter_status_label()
-        self.query_offset = 0
         self._run_query(0)
 
     def _on_clear_filter_clicked(self) -> None:
-        if not self._active_filter_text:
+        if not self.browser.clear_filter():
             return
-        self._active_filter_text = ""
         self._update_filter_status_label()
         if self._current_layer_id() is not None and self.layer_detail is not None:
-            self.query_offset = 0
             self._run_query(0)
 
     # ---------------------------------------------------------------- query
@@ -354,97 +447,60 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
             requested = int(self.count_edit.text().strip())
         except ValueError:
             requested = DEFAULT_PAGE_SIZE
-        limit = self.layer_detail.max_record_count if self.layer_detail else requested
-        return max(1, min(requested, limit))
+        self.browser.requested_page_size = requested
+        return self.browser.page_size
 
     def _layer_wkid(self) -> Optional[int]:
-        if self.layer_detail and self.layer_detail.wkid:
-            return self.layer_detail.wkid
-        return self.service.wkid if self.service else None
+        crs = self.layer_detail.crs if self.layer_detail else ""
+        if crs.upper().startswith("EPSG:") and crs[5:].isdigit():
+            return int(crs[5:])
+        return None
 
     def _canvas_bbox(self):
         """The map canvas extent as (xmin, ymin, xmax, ymax) in the layer's
         own coordinate system, or None when the box is unticked or the
-        layer's CRS is unknown. ArcGIS envelopes are plain x,y - no axis
-        flip for geographic CRSes, unlike an OGC WFS filter."""
+        layer's CRS is unknown."""
         wkid = self._layer_wkid()
         if not self.extent_checkbox.isChecked() or not wkid:
             return None
-        canvas = iface.mapCanvas()
-        source_crs = canvas.mapSettings().destinationCrs()
-        target_crs = QgsCoordinateReferenceSystem(f"EPSG:{wkid}")
-        extent = canvas.extent()
-        if target_crs.isValid() and target_crs != source_crs:
-            transform = QgsCoordinateTransform(
-                source_crs, target_crs, QgsProject.instance()
-            )
-            extent = transform.transformBoundingBox(extent)
-        return (
-            extent.xMinimum(),
-            extent.yMinimum(),
-            extent.xMaximum(),
-            extent.yMaximum(),
-        )
+        from qgis.utils import iface
+
+        return canvas_bbox(wkid, canvas=iface.mapCanvas())
 
     def _on_query_clicked(self) -> None:
-        if self._current_layer_id() is None or self.layer_detail is None:
-            QMessageBox.information(
-                self,
-                self.tr("No layer selected"),
-                self.tr("Select a layer first."),
-            )
+        if not self._layer_ready():
             return
-        self.query_offset = 0
         self._run_query(0)
 
-    def _run_query(self, offset: int) -> None:
-        gateway = self._current_gateway()
-        layer_id = self._current_layer_id()
-        detail = self.layer_detail
-        if gateway is None or layer_id is None or detail is None:
+    def _run_query(self, offset: int, then=None) -> None:
+        """Asks the service for a page of rows in the background and shows it
+        when it arrives. `then`, if given, is called after a successful
+        query. A query started while another is under way supersedes it."""
+        if self.session is None or self.layer_detail is None:
             return
-        where = self._active_filter_text or "1=1"
+        layer_id = self._current_layer_id()
+        self._page_size()  # applies the Count box to the controller
         bbox = self._canvas_bbox()
         wkid = self._layer_wkid()
-        size = self._page_size()
+        plan = self.browser.plan_query(offset)
+        session = self.session
 
         # Empty the grid first so a query in progress (or a failed one)
         # never leaves the previous rows looking current.
-        self._render_results([], [])
+        self.browser.clear_rows()
+        self.results_tree.clear()
+        self.prev_page_button.setEnabled(False)
+        self.next_page_button.setEnabled(False)
         self.page_label.setText(self.tr("Querying..."))
         self._set_status(self.tr("Querying..."))
-        try:
-            fieldnames, rows, more = arcgis_query_rows(
-                gateway.base_url,
-                layer_id,
-                detail.fields,
-                where=where,
-                bbox=bbox,
-                bbox_wkid=wkid,
-                offset=offset,
-                count=size,
-                fetch=self.fetch,
-            )
-            if offset == 0:
-                try:
-                    self.total_count = arcgis_count(
-                        gateway.base_url,
-                        layer_id,
-                        where=where,
-                        bbox=bbox,
-                        bbox_wkid=wkid,
-                        fetch=self.fetch,
-                    )
-                except Exception:
-                    self.total_count = None  # the count is a nicety
-        except Exception as e:
+
+        def failed(e):
+            self._render_results([], [])
             self.page_label.setText(self.tr("Query failed"))
             self._set_status(self.tr("Query failed: {}").format(e))
-            QgsMessageLog.logMessage(
+            self._log(
                 f"ArcGIS REST query failed for layer {layer_id} "
-                f"(where={where!r}): {e!r}",
-                "SIGate",
-                Qgis.MessageLevel.Warning,
+                f"(where={getattr(e, 'sigate_filter', None)!r}): {e!r}"
             )
             note = (
                 self.tr("A filter was active: {}").format(self._active_filter_text)
@@ -456,42 +512,51 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
                 self.tr("Query failed"),
                 self.tr("{}\n\n{}").format(e, note),
             )
-            return
-        self.query_offset = offset
-        self._more_available = more
-        self._render_results(fieldnames, rows)
-        self.prev_page_button.setEnabled(offset > 0)
-        self.next_page_button.setEnabled(more or len(rows) == size)
-        total = (
-            self.tr(" of {}").format(self.total_count)
-            if self.total_count is not None
-            else ""
-        )
-        self.page_label.setText(
-            self.tr("{}-{}{}").format(
-                offset + 1 if rows else offset, offset + len(rows), total
+
+        def done(fetched):
+            page = self.browser.apply_page(fetched)
+            self._render_results(self.browser.fieldnames, self.browser.all_rows)
+            rows = page.rows
+            self.prev_page_button.setEnabled(self.browser.can_prev)
+            self.next_page_button.setEnabled(self.browser.can_next)
+            total = (
+                self.tr(" of {}").format(self.total_count)
+                if self.total_count is not None
+                else ""
             )
+            self.page_label.setText(
+                self.tr("{}-{}{}").format(
+                    offset + 1 if rows else offset, offset + len(rows), total
+                )
+            )
+            self._set_status(self.tr("{} feature(s) on this page").format(len(rows)))
+            if then is not None:
+                then()
+
+        self._bg.run(
+            "query", lambda: plan.fetch(session, None, bbox, wkid), done, failed
         )
-        self._set_status(self.tr("{} feature(s) on this page").format(len(rows)))
 
     def _next_page(self) -> None:
-        self._run_query(self.query_offset + self._page_size())
+        self._page_size()
+        self._run_query(self.browser.next_start())
 
     def _prev_page(self) -> None:
-        self._run_query(max(0, self.query_offset - self._page_size()))
+        self._page_size()
+        self._run_query(self.browser.prev_start())
 
     # -------------------------------------------------------------- results
 
     def _render_results(self, fieldnames: List[str], rows: List[dict]) -> None:
-        self.query_fieldnames = list(fieldnames)
-        self._all_query_rows = list(rows)
         self.result_filter_edit.blockSignals(True)
         self.result_filter_edit.clear()
         self.result_filter_edit.blockSignals(False)
+        self.browser.fieldnames = list(fieldnames)
+        self.browser.all_rows = list(rows)
         self._show_rows(rows)
 
     def _show_rows(self, rows: List[dict]) -> None:
-        self.query_rows = list(rows)
+        self.browser.rows = list(rows)
         self.results_tree.clear()
         self.results_tree.setColumnCount(len(self.query_fieldnames))
         self.results_tree.setHeaderLabels(self.query_fieldnames)
@@ -505,66 +570,34 @@ class ArcGisRestSourceSelectWidget(QgsAbstractDataSourceWidget):
             self.results_tree.addTopLevelItem(QTreeWidgetItem(values))
 
     def _apply_result_filter(self) -> None:
-        needle = self.result_filter_edit.text().strip().lower()
-        if not needle:
-            self._show_rows(self._all_query_rows)
-            return
-        self._show_rows(
-            [
-                row
-                for row in self._all_query_rows
-                if any(needle in str(v).lower() for v in row.values())
-            ]
-        )
+        self._show_rows(self.browser.filter_results(self.result_filter_edit.text()))
 
     # ------------------------------------------------------------ add to map
 
     def _on_add_clicked(self) -> None:
-        layer_id = self._current_layer_id()
-        gateway = self._current_gateway()
-        detail = self.layer_detail
-        if layer_id is None or gateway is None or detail is None:
-            QMessageBox.information(
-                self,
-                self.tr("No layer selected"),
-                self.tr("Select a layer first."),
-            )
+        if not self._layer_ready() or self.session is None:
             return
-
-        where = self._active_filter_text or None
-        layer_name = detail.name.strip()
-        selected = [
-            self.query_rows[self.results_tree.indexOfTopLevelItem(item)]
+        selected_indices = [
+            self.results_tree.indexOfTopLevelItem(item)
             for item in self.results_tree.selectedItems()
-            if 0 <= self.results_tree.indexOfTopLevelItem(item) < len(self.query_rows)
         ]
-        if selected:
-            if detail.object_id_field and all(
-                detail.object_id_field in row for row in selected
-            ):
-                # A selection is already a complete, exact selector.
-                where = build_object_id_filter(
-                    detail.object_id_field,
-                    [row[detail.object_id_field] for row in selected],
-                )
-                layer_name = self.tr("{} ({} selected)").format(
-                    layer_name, len(selected)
-                )
-            else:
-                self._set_status(
-                    self.tr(
-                        "{} row(s) selected, but the layer's object id column "
-                        "is not in the results - added the full filtered "
-                        "result instead."
-                    ).format(len(selected))
-                )
-
-        layer_url = f"{arcgis_service_url(gateway.base_url)}/{layer_id}"
-        uri = build_afs_uri(layer_url, detail.epsg, where)
-        source = self.connection_manager.current_connection()
-        with group_scope(source.display_name):
+        request = self.browser.add_request(selected_indices)
+        if request.no_id_field:
+            self._set_status(
+                self.tr(
+                    "{} row(s) selected, but the layer's object id column "
+                    "is not in the results - added the full filtered "
+                    "result instead."
+                ).format(request.selected)
+            )
+        layer_name = request.source.name
+        if request.restricted_to_selection:
+            layer_name = self.tr("{} ({} selected)").format(
+                layer_name, request.selected
+            )
+        with group_scope(self.connection_manager.current_connection().display_name):
             emit_in_scope(
                 lambda: self.addVectorLayer.emit(
-                    uri, layer_name, ARCGIS_FEATURE_PROVIDER_KEY
+                    request.source.uri, layer_name, request.source.provider
                 )
             )

@@ -372,3 +372,18 @@ def test_sources_doc_lists_every_seeded_source_endpoint_and_collection():
             if collection_id and collection_id not in doc:
                 missing.append(f"{source.key}: collection {collection_id}")
     assert missing == [], "docs/sources.md is missing: " + "; ".join(missing)
+
+
+def test_iceland_has_all_three_services_of_its_geoserver():
+    """gis.lmi.is serves WMS, WMTS and WFS; only the first two used to be
+    seeded, which left Iceland's 500 vector feature types out of reach."""
+    from sigate.sources.seed import LMI_IS
+
+    kinds = [
+        (g.gateway_type, g.base_url)
+        for g in LMI_IS.gateways
+        if "gis.lmi.is/geoserver" in g.base_url
+    ]
+    assert ("wfs", "https://gis.lmi.is/geoserver/ows") in kinds
+    assert ("wmts_wms", "https://gis.lmi.is/geoserver/ows") in kinds
+    assert ("wmts_wms", "https://gis.lmi.is/geoserver/gwc/service/wmts") in kinds

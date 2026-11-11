@@ -1,4 +1,4 @@
-.PHONY: help test test-pure lint format format-check i18n distrib increment verify verify-pure clean profile-path
+.PHONY: help test test-pure lint format format-check i18n api-docs distrib increment verify verify-pure clean profile-path
 
 PLUGIN_DIR := sigate
 VERSION := $(shell grep '^version=' $(PLUGIN_DIR)/metadata.txt | cut -d= -f2)
@@ -12,7 +12,8 @@ help:
 	@echo "  make format        - ruff format (rewrites files)"
 	@echo "  make format-check  - ruff format --check (fails if anything would be reformatted, no rewrite)"
 	@echo "  make i18n          - regenerate i18n/sigate_en.ts from source"
-	@echo "  make distrib       - build $(ZIP_NAME)"
+	@echo "  make api-docs      - regenerate sigate/api/reference.md from the source docstrings (a test fails when it is stale)"
+	@echo "  make distrib       - build $(ZIP_NAME); refuses if that version was already built - run make increment first (FORCE=1 to override)"
 	@echo "  make increment     - bump metadata.txt's version (X.Y.Z -> X.Y.Z+1), the one-bump-per-delivery convention docs/dev_workflow.md tracks"
 	@echo "  make verify        - lint + format-check + test + distrib, then re-extract the built zip fresh and confirm it's actually correct (needs a real QGIS install for the full test suite)"
 	@echo "  make verify-pure   - same as verify, but using test-pure instead of test - for an environment with no real QGIS install (e.g. CI, a sandbox)"
@@ -61,8 +62,16 @@ i18n:
 	pylupdate5 $(PLUGIN_DIR)/*.py $(PLUGIN_DIR)/ui/*.py -ts $(PLUGIN_DIR)/i18n/sigate_en.ts || \
 	pylupdate6 $(PLUGIN_DIR)/*.py $(PLUGIN_DIR)/ui/*.py -ts $(PLUGIN_DIR)/i18n/sigate_en.ts
 
+api-docs:
+	python3 -m sigate.api._reference
+
+# One build, one version: a zip of this version already exists, so the
+# version was delivered before. FORCE=1 rebuilds it anyway (a local check).
 distrib:
-	rm -f sigate-0.0.*.zip
+	@if [ -f "$(ZIP_NAME)" ] && [ -z "$(FORCE)" ]; then \
+		echo "$(ZIP_NAME) already exists: run 'make increment' (one version per build), or FORCE=1 to rebuild it anyway"; exit 1; fi
+	python3 -m sigate.api._reference
+	rm -f sigate-0.*.zip
 	python3 -m compileall -q $(PLUGIN_DIR)/
 	zip -rq $(ZIP_NAME) $(PLUGIN_DIR)/ \
 		-x "*.pyc" -x "*__pycache__*" -x "*.ruff_cache*" -x "*.pytest_cache*"
@@ -116,7 +125,7 @@ verify-pure: lint format-check test-pure distrib
 clean:
 	find $(PLUGIN_DIR) -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	rm -rf .ruff_cache .pytest_cache $(PLUGIN_DIR)/.ruff_cache $(PLUGIN_DIR)/.pytest_cache
-	rm -f sigate-0.0.*.zip
+	rm -f sigate-0.*.zip
 	rm -rf .verify-extract
 
 profile-path:

@@ -124,7 +124,7 @@ def test_widget_construction_registers_all_three_providers(qgis_app):
     plugin = SigatePlugin(iface=None)
     plugin.initGui()
     try:
-        assert len(registry.providers()) == before + 4
+        assert len(registry.providers()) == before + 5
         assert len(registry.providersByKey("sigate_wfs")) == 1
         assert len(registry.providersByKey("sigate_arcgis_rest")) == 1
     finally:

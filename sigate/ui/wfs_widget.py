@@ -67,19 +67,19 @@ loadFieldsAndValues() has been a documented no-op since QGIS 3.14) -
 since WFS query rows are plain dicts, an in-memory sample layer is built
 from whatever page was last queried, freshly each time the Filter dialog
 is opened (see gateways.wfs's own function for the underlying fetch).
+
+Structure: this module is the view. What the tab does - the selected feature
+type, the filter, the page being looked at, what "Add to map" resolves to -
+lives in sigate.controllers.features.FeatureBrowser, which works through
+sigate.api and has no Qt; the QGIS-specific pieces (map canvas, adding
+layers) come from sigate.qgis_adapter. The widget keeps the attribute names
+its tests and callers use (query_rows, _active_filter_text, ...) as
+properties over the controller.
 """
 
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from qgis.core import (
-    QgsCoordinateReferenceSystem,
-    QgsCoordinateTransform,
-    QgsDataSourceUri,
-    QgsGeometry,
-    QgsProject,
-    QgsRectangle,
-)
 from qgis.gui import QgsAbstractDataSourceWidget
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
@@ -97,23 +97,22 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.utils import iface
 
+from sigate.api.layers import default_fetch_for
+from sigate.api.uris import WFS_PROVIDER_KEY  # noqa: F401  (kept for callers)
+from sigate.api.uris import wfs_uri as build_wfs_uri  # noqa: F401
+from sigate.controllers import FeatureBrowser
 from sigate.download.archive import find_7z_executable
-from sigate.gateways.wfs import (
-    wfs_describe_geometry_field,
-    wfs_fetch_all_pages,
-    wfs_get_capabilities,
-    wfs_get_features,
-    wfs_get_hits,
+from sigate.api.filters import MAP_EXTENT_TOKEN
+from sigate.qgis_adapter import (
+    BackgroundRunner,
+    canvas_extent_wkt,
+    make_api,
+    shared_api,
 )
 
 from . import download_flow
 from . import settings as sigate_settings
 from .connection_manager import ConnectionManager
-from .expression_builder import (
-    MAP_EXTENT_TOKEN,
-    substitute_tokens,
-    substitute_tokens_for_qgis,
-)
 from .layer_groups import emit_in_scope, group_scope
 from .product_choice_dialog import ProductChoiceDialog
 from .query_builder_dialog import QueryBuilderDialog
@@ -138,41 +137,7 @@ from sigate.api.rows import (  # noqa: F401  (re-exported: the widget's tests im
     url_fields_for,
 )
 
-# QGIS's native provider key for WFS - note this is uppercase, unlike
-# the WMS/WMTS provider's lowercase "wms".
-WFS_PROVIDER_KEY = "WFS"
-
-_DEFAULT_VERSION = "2.0.0"
 _DEFAULT_COUNT = 200
-
-
-def build_wfs_uri(
-    base_url: str,
-    typename: str,
-    srsname: Optional[str] = None,
-    filter_expression: Optional[str] = None,
-    restrict_to_bbox: bool = True,
-) -> str:
-    """Builds a connection string for QGIS's native WFS data provider.
-
-    Raises:
-        ValueError: if base_url or typename is empty - either would
-            silently produce a connection string QGIS's provider can't
-            actually use, with no clear error at the point it's built.
-    """
-    if not base_url or not typename:
-        raise ValueError("base_url and typename must both be non-empty")
-    uri = QgsDataSourceUri()
-    uri.setParam("url", base_url)
-    uri.setParam("typename", typename)
-    uri.setParam("version", _DEFAULT_VERSION)
-    uri.setParam("pagingEnabled", "true")
-    uri.setParam("restrictToRequestBBOX", "1" if restrict_to_bbox else "0")
-    if srsname:
-        uri.setParam("srsname", srsname)
-    if filter_expression:
-        uri.setParam("filter", filter_expression)
-    return uri.uri()
 
 
 class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
@@ -198,34 +163,107 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
         self.download_fn = download_fn
         self.progress_runner = progress_runner
         self.product_chooser = product_chooser
-        self.feature_types = []  # [WfsFeatureTypeInfo, ...]
-        # The real, authoritative geometry field name for each feature
-        # type this session has actually looked up via DescribeFeatureType
-        # (see _current_geometry_field) - keyed by typename, so (unlike
-        # query_fieldnames) it's inherently safe against the cross-
-        # feature-type staleness bug that guessing from query results
-        # alone had: a cached answer for one typename can never be
-        # mistaken for another's. None is a valid, cached value too -
-        # "looked this type up and DescribeFeatureType had no usable
-        # answer", not "haven't checked yet" (that's simply not being a
-        # key in this dict at all).
-        self._geometry_field_cache: Dict[str, Optional[str]] = {}
-        self.query_fieldnames = []
-        self.query_rows = []  # whatever is currently displayed (post-filter)
-        self._all_query_rows = []  # the raw, unfiltered current page
-        self.query_start_index = 0
-        self.query_filtered_mode = False
-        # Raw, as-typed SQLite-syntax filter text (not yet
-        # token-substituted) - kept here rather than in a live widget
-        # reference, since the query builder is now a dialog built fresh
-        # each time it's opened (ui.query_builder_dialog). "" means no
-        # filter is active.
-        self._active_filter_text = ""
+        # The service layer: `fetch` (a test's stand-in transport) is
+        # forwarded to it unchanged.
+        self.session = None
+        self.browser = FeatureBrowser(None)
+        self._layers = []  # LayerEntry of the connected service
+        # Anything that asks a service runs here, off the interface thread.
+        self._bg = BackgroundRunner(self)
         self.sevenzip_exe = (
             sigate_settings.get_sevenzip_path_override() or find_7z_executable()
         )
         self._build_ui()
         self._load_initial_connection()
+
+    def _api(self):
+        """The cached API the tabs share, unless a test injected its own
+        transport: then a private one (no cache) over the connection list
+        this tab's manager reads."""
+        if self.fetch is None:
+            return shared_api()
+        return make_api(
+            data_dir=self.connection_manager.data_dir_provider(),
+            fetch_factory=self._transport_for,
+            cache_ttl=0,
+        )
+
+    @property
+    def api(self):
+        return self._api()
+
+    def _prefetch_country(self, country) -> None:
+        """The country in the lists changed: load that country's services in
+        the background, dropping the previous country's queue. A tab opened
+        later finds its listing ready, or waits for the one in flight."""
+        if self.fetch is not None or not country:
+            return
+        api = shared_api()
+        if api.prefetch_enabled:
+            api.prefetch(country=country)
+
+    def _transport_for(self, gateway):
+        """The transport for a gateway: the injected `fetch` (read at call
+        time, so a test or caller may swap it later), else the API's default
+        for that gateway."""
+        if self.fetch is not None:
+            return self.fetch
+        return default_fetch_for(gateway)
+
+    # ------------------------------------------------ state kept by the controller
+    # (attribute names the tests and the query builder know)
+
+    @property
+    def feature_types(self):
+        return self._layers
+
+    @property
+    def _active_filter_text(self) -> str:
+        return self.browser.filter_text
+
+    @_active_filter_text.setter
+    def _active_filter_text(self, value: str) -> None:
+        self.browser.filter_text = value
+
+    @property
+    def query_fieldnames(self) -> List[str]:
+        return self.browser.fieldnames
+
+    @query_fieldnames.setter
+    def query_fieldnames(self, value) -> None:
+        self.browser.fieldnames = list(value)
+
+    @property
+    def query_rows(self) -> List[dict]:
+        return self.browser.rows
+
+    @query_rows.setter
+    def query_rows(self, value) -> None:
+        self.browser.rows = value
+
+    @property
+    def _all_query_rows(self) -> List[dict]:
+        return self.browser.all_rows
+
+    @_all_query_rows.setter
+    def _all_query_rows(self, value) -> None:
+        self.browser.all_rows = value
+
+    @property
+    def query_start_index(self) -> int:
+        return self.browser.start_index
+
+    @query_start_index.setter
+    def query_start_index(self, value: int) -> None:
+        self.browser.start_index = value
+
+    @property
+    def query_filtered_mode(self) -> bool:
+        return self.browser.filtered_mode
+
+    @query_filtered_mode.setter
+    def query_filtered_mode(self, value: bool) -> None:
+        self.browser.filtered_mode = value
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
@@ -236,6 +274,7 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             "wfs", data_dir_provider=sigate_settings.get_sigate_data_dir, parent=self
         )
         self.connection_manager.connectionChanged.connect(self._on_connection_changed)
+        self.connection_manager.countryChanged.connect(self._prefetch_country)
         source_row.addWidget(self.connection_manager)
         layout.addLayout(source_row)
 
@@ -340,36 +379,64 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
     def _set_status(self, text: str) -> None:
         self.status_label.setText(text)
 
+    def _log(self, message: str, warning: bool = True) -> None:
+        from qgis.core import Qgis, QgsMessageLog
+
+        QgsMessageLog.logMessage(
+            message,
+            "SIGate",
+            Qgis.MessageLevel.Warning if warning else Qgis.MessageLevel.Info,
+        )
+
     def _load_initial_connection(self):
         # ConnectionManager's own constructor already fired connectionChanged
         # once internally, before our slot was connected to it - picked up
         # explicitly here instead, now that the rest of the UI exists.
+        self._prefetch_country(self.connection_manager.current_country())
         self._on_connection_changed(self.connection_manager.current_connection())
 
+    def _cancel_pending(self) -> None:
+        """Drops the answers of requests still under way: they were for a
+        connection or layer that is no longer the one selected."""
+        for key in ("query", "search", "all_pages", "filter_dialog"):
+            self._bg.cancel(key)
+
     def _on_connection_changed(self, source) -> None:
+        """Lists the feature types of the selected connection. The request
+        runs in the background: the window stays usable, the status line says
+        it is loading, and a newer choice supersedes an older one."""
         if source is None:
             return
-        gateway = self.connection_manager.current_gateway()
-        if gateway is None:
+        connection_id = self.connection_manager.current_connection_id()
+        if connection_id is None:
             return
-        try:
-            _, self.feature_types, _ = wfs_get_capabilities(
-                gateway.base_url, fetch=self.fetch
-            )
-        except Exception as e:
-            self._set_status(self.tr("Failed to load capabilities: {}").format(e))
-            self.feature_types = []
-            from qgis.core import Qgis, QgsMessageLog
-
-            QgsMessageLog.logMessage(
-                f"Failed to load WFS capabilities from {gateway.base_url!r}: {e!r}",
-                "SIGate",
-                Qgis.MessageLevel.Warning,
-            )
+        self._cancel_pending()
+        self.session = None
+        self.browser = FeatureBrowser(None)
+        self._layers = []
         self._apply_layer_filter()
-        self._set_status(
-            self.tr("{} feature type(s) found").format(len(self.feature_types))
-        )
+        self._set_status(self.tr("Loading feature types..."))
+        api = self._api()
+        base_url = self.connection_manager.current_gateway().base_url
+
+        def work():
+            session = api.session(connection_id)
+            return session, session.layers()
+
+        def done(result):
+            self.session, self._layers = result
+            self.browser = FeatureBrowser(self.session)
+            self._apply_layer_filter()
+            self._set_status(
+                self.tr("{} feature type(s) found").format(len(self.feature_types))
+            )
+
+        def failed(e):
+            self._apply_layer_filter()
+            self._set_status(self.tr("Failed to load capabilities: {}").format(e))
+            self._log(f"Failed to load WFS capabilities from {base_url!r}: {e!r}")
+
+        self._bg.run("connection", work, done, failed)
 
     def _apply_layer_filter(self) -> None:
         needle = self.layer_filter_edit.text().strip().lower()
@@ -383,19 +450,12 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             self.list_widget.addItem(item)
 
     def _current_feature_type_crs(self) -> str:
-        """The currently selected feature type's own declared CRS
-        (WfsFeatureTypeInfo.default_crs) - used both to build a spatial
-        filter's geometry literal in the CRS the server actually
-        expects (_get_canvas_extent_wkt), and as the request's own
-        SRSNAME parameter (_run_query) - the same value for both,
-        deliberately: SRSNAME is what actually tells the server which
-        CRS a request's filter geometry is expressed in (and which CRS
-        to return features in), closing a real, previously-open
-        ambiguity where a request's true CRS was left entirely to
-        whatever a server defaults to when SRSNAME is omitted. Falls
-        back to EPSG:4326 if the current selection can't be matched back
-        to a known feature type (shouldn't normally happen, but a stale
-        selection is safer to handle than to crash on)."""
+        """The selected feature type's own declared CRS - used both to build
+        a spatial filter's geometry literal in the CRS the server expects
+        (_get_canvas_extent_wkt) and as the request's SRSNAME, the same value
+        for both on purpose: SRSNAME is what tells the server which CRS a
+        request's filter geometry is in (and which to return features in).
+        EPSG:4326 when the selection can't be matched to a known type."""
         typename = self._current_typename()
         for ft in self.feature_types:
             if ft.name == typename:
@@ -409,27 +469,21 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
     def _on_feature_type_changed(self, _current, _previous) -> None:
         """A different feature type means a different (or as-yet-unknown)
         field schema - clears every piece of state tied to the previous
-        type's query results, not just the active filter text.
-
-        Regression fix for a real reported bug: query_fieldnames itself
-        was left out of this reset, even though this method's own
-        original reasoning ("a different field schema") already applied
-        to it just as much as to the filter text - switching feature
-        types without re-querying first left the geometry-field guess
-        (_current_geometry_field, used to substitute the $geom token)
-        silently working from a completely different, unrelated feature
-        type's real column names. A field name that happened to be a
-        real column on whatever was queried *before* switching (a
-        plausible, common case - "geom" itself is a real column name on
-        plenty of layers) would be guessed with full confidence and
-        substituted into a filter that then failed against the actual,
-        now-selected feature type - indistinguishable from a wrong
-        guess with no signal anything was stale at all.
-        """
-        self._active_filter_text = ""
-        self._all_query_rows = []
-        self.query_start_index = 0
-        self.query_filtered_mode = False
+        type's results (the controller does; see
+        FeatureBrowser.select_layer), not just the filter text: a stale
+        column list would make the $geom guess work from a completely
+        different layer's real column names. A query still under way for the
+        previous type is dropped."""
+        self._cancel_pending()
+        try:
+            if self.session is not None:
+                self.browser.select_layer(self._current_typename())
+            else:
+                self.browser.reset()
+        except Exception as e:
+            self.browser.reset()
+            self._set_status(self.tr("Failed to read the layer: {}").format(e))
+            self._log(f"Failed to read WFS feature type: {e!r}")
         self._render_results([], [])  # also resets query_fieldnames/query_rows
         self.page_label.setText(self.tr("Not queried yet"))
         self._update_filter_status_label()
@@ -443,122 +497,36 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             self.filter_status_label.setText(self.tr("Filter: (none)"))
 
     def _current_geometry_field(self) -> str:
-        """The geometry field name to substitute for the $geom token.
-
-        Tries the real, authoritative source first: DescribeFeatureType
-        (gateways.wfs.wfs_describe_geometry_field), the standard OGC WFS
-        operation that answers this definitively from the feature type's
-        own schema - not a guess over column names seen in query results.
-        Cached per typename (self._geometry_field_cache) so this is a
-        real network request only the first time a given feature type is
-        actually needed, not on every call.
-
-        Falls back to guess_geometry_field(self.query_fieldnames) only
-        when DescribeFeatureType itself had no usable answer (a request
-        failure, an unparseable response, or - a real, possible case - a
-        feature type whose schema genuinely has no geometry element) -
-        this fallback is exactly the guessing heuristic this whole
-        DescribeFeatureType-based approach was built to stop needing to
-        rely on, kept only as a last resort so a DescribeFeatureType
-        outage doesn't block the $geom shortcut outright. Falls further
-        back to the plain "geom" default if even the guess has nothing
-        to work with."""
-        typename = self._current_typename()
-        if typename is None:
+        """The geometry field name for the $geom token: DescribeFeatureType's
+        answer (asked once per type), else a guess from the columns seen,
+        else 'geom' - see FeatureBrowser.geometry_field."""
+        if self._current_typename() is None:
             return "geom"
-        if typename not in self._geometry_field_cache:
-            gateway = self.connection_manager.current_gateway()
-            try:
-                self._geometry_field_cache[typename] = wfs_describe_geometry_field(
-                    gateway.base_url, typename, fetch=self.fetch
-                )
-            except Exception:
-                self._geometry_field_cache[typename] = None
-        authoritative = self._geometry_field_cache[typename]
-        if authoritative:
-            return authoritative
-        return (
-            guess_geometry_field(self.query_fieldnames)
-            if self.query_fieldnames
-            else "geom"
-        )
+        return self.browser.geometry_field()
 
     # @impl 0f87-6aee-df90-393e
     def _get_canvas_extent_wkt(self, qgis_axis_order: bool = False) -> str:
-        """Builds a real WKT polygon from the current QGIS map canvas
-        extent, reprojected into the currently selected feature type's
-        own declared CRS (gateways.wfs's WfsFeatureTypeInfo.default_crs,
-        parsed from GetCapabilities) - so a spatial filter's geometry
-        literal is expressed in the CRS the server actually expects for
-        that feature type, not assumed to already match the project's
-        own display CRS.
-
-        Regression fix for a real reported failure: a spatial filter
-        against a feature type whose declared CRS is EPSG:4326
-        (confirmed directly - geographic, not projected, unlike every
-        other source this project had wired in until now) returned zero
-        results with both WITHIN and INTERSECTS, ruling out a predicate-
-        semantics mistake and leaving axis order as the remaining
-        explanation. EPSG:4326 is authority-defined with lat,lon axis
-        order (per the EPSG registry), but QGIS's own QgsGeometry.asWkt()
-        always emits coordinates as x,y internally regardless of a
-        CRS's authority-defined order - for a plain projected CRS (every
-        source already confirmed working - IGN's Lambert-93, geodienste.ch's
-        LV95) x,y is unambiguous and this was never an issue, but for a
-        geographic CRS like this one, x,y (lon,lat) and the
-        authority-defined lat,lon order are genuinely different, and
-        which one a given WFS server's CQL parser actually expects for a
-        filter geometry literal isn't universally standardized (unlike,
-        say, a GML response's own coordinate order, which is more
-        consistently spec-compliant across implementations) - so this
-        was not caught nor fixable by guessing without the user's own
-        empirical test (WITHIN and INTERSECTS both returning zero
-        against a confirmed-4326 layer) actually ruling out the
-        simpler, more common predicate-semantics explanation first.
-
-        target_crs.hasAxisInverted() is QGIS's own authority-order flag
-        (true for EPSG:4326 and similar lat,lon-authority CRSes, false
-        for essentially every projected CRS) - when true, the extent's
-        X/Y are swapped into a new QgsRectangle before serializing, so
-        the resulting WKT's coordinate pairs come out as (lat, lon)
-        rather than QGIS's own default (lon, lat) - not independently
-        confirmed against a live server response this session (no real
-        QGIS available in this sandbox to test against), but directly
-        informed by the user's own two-step empirical elimination
-        rather than guessed from first principles alone."""
-        canvas = iface.mapCanvas()
-        source_crs = canvas.mapSettings().destinationCrs()
-        target_crs = QgsCoordinateReferenceSystem(self._current_feature_type_crs())
-        if not target_crs.isValid():
-            target_crs = source_crs
-        transform = QgsCoordinateTransform(
-            source_crs, target_crs, QgsProject.instance()
+        """The map canvas extent as a WKT polygon in the current feature
+        type's own CRS (see sigate.qgis_adapter.canvas.canvas_extent_wkt for
+        the axis-order rule, found empirically against a geographic layer)."""
+        return canvas_extent_wkt(
+            self._current_feature_type_crs(),
+            qgis_axis_order,
+            canvas=iface.mapCanvas(),
         )
-        try:
-            extent = transform.transformBoundingBox(canvas.extent())
-        except Exception:
-            extent = canvas.extent()
-        if target_crs.hasAxisInverted() and not qgis_axis_order:
-            extent = QgsRectangle(
-                extent.yMinimum(),
-                extent.xMinimum(),
-                extent.yMaximum(),
-                extent.xMaximum(),
-            )
-        return QgsGeometry.fromRect(extent).asWkt()
 
     def _on_filter_button_clicked(self) -> None:
         """Opens the query builder as its own panel (QueryBuilderDialog),
-        seeded with whatever feature schema/sample rows are available for
-        the currently selected feature type, and any filter already
-        active. On accept, replaces the active filter and re-runs the
-        current query immediately, so the results grid updates right
-        away to only the matching features. On cancel, nothing changes.
+        seeded with the feature schema/sample rows of the selected feature
+        type and any filter already active. On accept, replaces the active
+        filter and re-runs the query so the grid shows only the matching
+        features. On cancel, nothing changes.
 
-        If the selected feature type hasn't been queried yet, a first
-        page is fetched automatically here first - the panel is always
-        initialised from the currently selected layer, not from whatever
-        happened to be queried last."""
+        If the selected feature type hasn't been queried yet, a first page is
+        fetched automatically first - the panel is always initialised from
+        the currently selected layer, not from whatever was queried last.
+        Both that fetch and the geometry-field lookup run in the background;
+        the panel opens when they are done."""
         typename = self._current_typename()
         if typename is None:
             QMessageBox.information(
@@ -569,15 +537,38 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             return
         if not self.query_fieldnames:
             self.query_start_index = 0
-            self._run_query(typename, start_index=0)
+            self._run_query(typename, 0, then=self._prepare_filter_dialog)
+        else:
+            self._prepare_filter_dialog()
 
+    def _prepare_filter_dialog(self) -> None:
+        """Finds the layer's geometry field (a request, the first time for a
+        layer) in the background, then opens the query builder."""
+        typename = self._current_typename()
+        if typename is None:
+            return
+        browser = self.browser
+
+        def work():
+            return browser.geometry_field()
+
+        self._bg.run(
+            "filter_dialog",
+            work,
+            lambda geometry_field: self._open_filter_dialog(typename, geometry_field),
+            lambda e: self._set_status(
+                self.tr("Could not prepare the filter panel: {}").format(e)
+            ),
+        )
+
+    def _open_filter_dialog(self, typename: str, geometry_field: str) -> None:
         dialog = QueryBuilderDialog(
             self, get_canvas_extent_wkt=self._get_canvas_extent_wkt
         )
         dialog.set_fields_and_rows(
             self.query_fieldnames,
             self._all_query_rows,
-            geometry_field_name=self._current_geometry_field(),
+            geometry_field_name=geometry_field,
         )
         if self._active_filter_text:
             dialog.set_expression_text(self._active_filter_text)
@@ -589,9 +580,8 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
         self._run_query(typename, start_index=0)
 
     def _on_clear_filter_clicked(self):
-        if not self._active_filter_text:
+        if not self.browser.clear_filter():
             return
-        self._active_filter_text = ""
         self._update_filter_status_label()
         typename = self._current_typename()
         if typename is not None:
@@ -603,27 +593,12 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
         (querying): CQL for the server, geometry literal in the feature
         type's CRS with the authority axis order the server expects.
         for_qgis=True ("Add to map"): a QGIS expression for the native
-        provider, geometry literal in the same CRS but in QGIS's own x,y
-        order - see expression_builder.substitute_tokens_for_qgis for why
-        the two can't share one text."""
-        if not self._active_filter_text:
-            return None
-        map_extent_wkt = (
-            self._get_canvas_extent_wkt(qgis_axis_order=for_qgis)
-            if MAP_EXTENT_TOKEN in self._active_filter_text
-            else None
+        provider, same CRS in QGIS's own x,y order - see
+        api.filters.substitute_tokens_for_qgis for why the two can't share
+        one text. The canvas is only read when @map_extent is used."""
+        return self.browser.effective_filter(
+            for_qgis, lambda qgis_order: self._get_canvas_extent_wkt(qgis_order)
         )
-        if for_qgis:
-            resolved = substitute_tokens_for_qgis(
-                self._active_filter_text, map_extent_wkt
-            )
-        else:
-            resolved = substitute_tokens(
-                self._active_filter_text,
-                self._current_geometry_field(),
-                map_extent_wkt,
-            )
-        return resolved or None
 
     def _current_count(self) -> int:
         try:
@@ -632,17 +607,13 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             return _DEFAULT_COUNT
 
     def _on_add_clicked(self) -> None:
-        """Adds a layer for exactly the currently selected result rows,
-        if any are selected - not the broader active filter. With
-        nothing selected, falls back to the whole filtered result (or
-        the whole layer, if no filter is active either).
-
-        Selection-based restriction needs a reliable per-feature
-        identifier field among the currently displayed columns
-        (guess_id_field) to build a "field IN (...)" filter from the
-        selected rows' own values - if none can be found, falls back to
-        the whole-filter behaviour too, but says so explicitly rather
-        than silently adding more than what's selected."""
+        """Adds a layer for exactly the currently selected result rows, if
+        any are selected - not the broader active filter. With nothing
+        selected, falls back to the whole filtered result (or the whole
+        layer). Restricting to the selection needs an identifying field
+        among the displayed columns; if none is found it falls back to the
+        whole filter too, but says so rather than silently adding more than
+        what's selected."""
         typename = self._current_typename()
         if typename is None:
             QMessageBox.information(
@@ -651,69 +622,29 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
                 self.tr("Select a feature type first."),
             )
             return
-
         selected_indices = [
             self.results_tree.indexOfTopLevelItem(item)
             for item in self.results_tree.selectedItems()
         ]
-        filter_expression = self._current_filter_expression(for_qgis=True)
-        layer_name = typename
-        # Only the id-list-based selection path below overrides this to
-        # False - restricting to the current viewport is reasonable for
-        # "add whatever's visible", but wrong once a specific, fixed set
-        # of features has already been chosen by id: that filter is
-        # already a complete, canvas-independent selector, and combining
-        # it with a BBOX adds nothing useful - only the real risk of
-        # silently dropping a selected feature that's since scrolled out
-        # of view (panning/zooming after selecting, before clicking Add,
-        # is an entirely normal thing to do), and unnecessary request
-        # length on top of an already-long id list (a real, confirmed
-        # contributor to a real reported failure - see build_wfs_uri's
-        # own restrict_to_bbox parameter).
-        restrict_to_bbox = True
-
-        if selected_indices:
-            id_field = guess_id_field(self.query_fieldnames)
-            if id_field is None:
-                self._set_status(
-                    self.tr(
-                        "{} row(s) selected, but no identifying field was "
-                        "found to restrict the layer to just those - added "
-                        "the full filtered result instead."
-                    ).format(len(selected_indices))
-                )
-            else:
-                # A selection surviving a re-render (e.g. a filter
-                # applied between selecting rows and clicking Add) could
-                # reference a now out-of-range index - guarded against
-                # rather than letting IndexError propagate, since
-                # query_rows is reassigned wholesale on every render
-                # (_render_results), not updated in place.
-                selected_rows = [
-                    self.query_rows[i]
-                    for i in selected_indices
-                    if 0 <= i < len(self.query_rows)
-                ]
-                filter_expression = build_id_list_filter(id_field, selected_rows)
-                layer_name = self.tr("{} ({} selected)").format(
-                    typename, len(selected_indices)
-                )
-                restrict_to_bbox = False
-
-        gateway = self.connection_manager.current_gateway()
-        uri = build_wfs_uri(
-            gateway.base_url,
-            typename,
-            # Same CRS the filter's geometry literal was built in, so the
-            # layer's CRS and the literal agree (the query path already
-            # sends it as SRSNAME for the same reason).
-            srsname=self._current_feature_type_crs(),
-            filter_expression=filter_expression,
-            restrict_to_bbox=restrict_to_bbox,
+        request = self.browser.add_request(
+            selected_indices, lambda qgis_order: self._get_canvas_extent_wkt(qgis_order)
         )
+        if request.no_id_field:
+            self._set_status(
+                self.tr(
+                    "{} row(s) selected, but no identifying field was "
+                    "found to restrict the layer to just those - added "
+                    "the full filtered result instead."
+                ).format(request.selected)
+            )
+        layer_name = request.source.name
+        if request.restricted_to_selection:
+            layer_name = self.tr("{} ({} selected)").format(typename, request.selected)
         with group_scope(self.connection_manager.current_connection().display_name):
             emit_in_scope(
-                lambda: self.addVectorLayer.emit(uri, layer_name, WFS_PROVIDER_KEY)
+                lambda: self.addVectorLayer.emit(
+                    request.source.uri, layer_name, request.source.provider
+                )
             )
 
     # --------------------------------------------------------------- querying
@@ -750,30 +681,45 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
         self.query_start_index = 0
         self._run_query(typename, start_index=0)
 
-    def _run_query(self, typename: str, start_index: int) -> None:
-        gateway = self.connection_manager.current_gateway()
-        count = self._current_count()
-        filter_expression = self._current_filter_expression()
+    def _extent_supplier(self, filter_text: str):
+        """The map extent for a filter that uses @map_extent, read now (the
+        canvas belongs to the interface thread) as a function the worker
+        thread can call; None when the filter does not use it."""
+        if MAP_EXTENT_TOKEN not in filter_text:
+            return None
+        wkts = {
+            False: self._get_canvas_extent_wkt(False),
+            True: self._get_canvas_extent_wkt(True),
+        }
+        return lambda qgis_order: wkts[qgis_order]
 
+    def _run_query(self, typename: str, start_index: int, then=None) -> None:
+        """Asks the service for a page of rows in the background and shows it
+        when it arrives. `then`, if given, is called after a successful
+        query. A query started while another is under way supersedes it."""
+        self.browser.requested_page_size = self._current_count()
+        try:
+            plan = self.browser.plan_query(start_index)
+            extent_wkt = self._extent_supplier(plan.filter_text)
+        except Exception as e:
+            self._set_status(self.tr("Query failed: {}").format(e))
+            return
         # Empty the grid immediately, before the fetch even starts - a
         # query in progress should never leave the previous query's rows
         # sitting there looking like they might still be current,
         # whether this attempt succeeds or fails.
-        self._render_results([], [])
+        self.browser.clear_rows()
+        self.results_tree.clear()
+        self.download_button.setEnabled(False)
+        self.prev_page_button.setEnabled(False)
+        self.next_page_button.setEnabled(False)
         self.page_label.setText(self.tr("Querying..."))
         self._set_status(self.tr("Querying..."))
+        session = self.session
 
-        try:
-            _, fieldnames, rows, fmt, _ = wfs_get_features(
-                gateway.base_url,
-                typename,
-                count=count,
-                start_index=start_index,
-                cql_filter=filter_expression,
-                srsname=self._current_feature_type_crs(),
-                fetch=self.fetch,
-            )
-        except Exception as e:
+        def failed(e):
+            filter_expression = getattr(e, "sigate_filter", None)
+            self._render_results([], [])
             # A message box makes a query failure impossible to miss
             # (as opposed to only the small status label at the bottom),
             # and names whether a filter was even involved - a filter's
@@ -784,13 +730,9 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             message = self.tr("Query failed: {}").format(e)
             self._set_status(message)
             self.page_label.setText(self.tr("Query failed"))
-            from qgis.core import Qgis, QgsMessageLog
-
-            QgsMessageLog.logMessage(
+            self._log(
                 f"WFS query failed for {typename!r} "
-                f"(filter={filter_expression!r}): {e!r}",
-                "SIGate",
-                Qgis.MessageLevel.Warning,
+                f"(filter={filter_expression!r}): {e!r}"
             )
             QMessageBox.warning(
                 self,
@@ -804,81 +746,76 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
                     else ""
                 ),
             )
-            return
 
-        self.query_filtered_mode = False
-        self.result_filter_edit.setText("")
-        self.query_start_index = start_index
-        self._all_query_rows = rows
-        self._render_results(fieldnames, rows)
+        def done(fetched):
+            page = self.browser.apply_page(fetched)
+            filter_expression = fetched.filter
+            self.result_filter_edit.setText("")
+            self._render_results(self.browser.fieldnames, self.browser.all_rows)
 
-        # WFS's CSV output carries no reliable declared total the way
-        # Atom's feed attributes do - "a full page came back" is treated
-        # as "there might be more," which is a real, accepted limitation
-        # for this manual, human-observed pagination (as opposed to an
-        # unattended bulk operation, where the same heuristic would be a
-        # correctness risk rather than just a minor inconvenience).
-        self.prev_page_button.setEnabled(start_index > 0)
-        self.next_page_button.setEnabled(len(rows) == count)
-        self.page_label.setText(
-            self.tr("startIndex {}, {} feature(s) returned (format: {})").format(
-                start_index, len(rows), fmt
+            # WFS's CSV output carries no reliable declared total the way
+            # Atom's feed attributes do - "a full page came back" is treated
+            # as "there might be more," which is a real, accepted limitation
+            # for this manual, human-observed pagination.
+            rows = page.rows
+            self.prev_page_button.setEnabled(self.browser.can_prev)
+            self.next_page_button.setEnabled(self.browser.can_next)
+            self.page_label.setText(
+                self.tr("startIndex {}, {} feature(s) returned (format: {})").format(
+                    start_index, len(rows), page.format
+                )
             )
-        )
-        has_download_links = any(url_fields_for(row) for row in rows)
-        # Names whether a filter was actually part of this query, not
-        # just whether one is currently displayed in the status label -
-        # confirms the filter genuinely reached the server for this
-        # specific request, since the grid staying the same either way
-        # would otherwise be indistinguishable from "the filter was
-        # silently ignored" versus "applied but matched everything."
-        filter_note = (
-            self.tr(" (filter applied: {})").format(filter_expression)
-            if filter_expression
-            else self.tr(" (no filter)")
-        )
-        self._set_status(
-            self.tr("{} feature(s) returned{}{}").format(
-                len(rows),
-                self.tr(" - has downloadable file(s)") if has_download_links else "",
-                filter_note,
+            has_download_links = any(url_fields_for(row) for row in rows)
+            # Names whether a filter was actually part of this query, not
+            # just whether one is currently displayed in the status label -
+            # confirms the filter genuinely reached the server for this
+            # specific request, since the grid staying the same either way
+            # would otherwise be indistinguishable from "the filter was
+            # silently ignored" versus "applied but matched everything."
+            filter_note = (
+                self.tr(" (filter applied: {})").format(filter_expression)
+                if filter_expression
+                else self.tr(" (no filter)")
             )
-        )
+            self._set_status(
+                self.tr("{} feature(s) returned{}{}").format(
+                    len(rows),
+                    self.tr(" - has downloadable file(s)")
+                    if has_download_links
+                    else "",
+                    filter_note,
+                )
+            )
+            if then is not None:
+                then()
+
+        self._bg.run("query", lambda: plan.fetch(session, extent_wkt), done, failed)
 
     def _prev_query_page(self) -> None:
         typename = self._current_typename()
         if typename is None or self.query_start_index <= 0:
             return
-        count = self._current_count()
-        self._run_query(typename, start_index=max(0, self.query_start_index - count))
+        self.browser.requested_page_size = self._current_count()
+        self._run_query(typename, start_index=self.browser.prev_start())
 
     def _next_query_page(self) -> None:
         typename = self._current_typename()
         if typename is None:
             return
-        self._run_query(
-            typename, start_index=self.query_start_index + self._current_count()
-        )
+        self.browser.requested_page_size = self._current_count()
+        self._run_query(typename, start_index=self.browser.next_start())
 
     # --------------------------------------------------------------- result filtering
 
     def _apply_result_filter(self) -> None:
-        """Live, instant filter over whatever page of results is
-        currently loaded - no extra fetch. Does nothing while an
-        all-pages search is active, since that already represents a
-        filtered view spanning more than just the current page."""
+        """Live, instant filter over whatever page of results is currently
+        loaded - no extra fetch. Does nothing while an all-pages search is
+        active, since that already is a filtered view spanning more than the
+        current page."""
         if self.query_filtered_mode:
             return
-        needle = self.result_filter_edit.text().strip().lower()
-        if not needle:
-            self._render_results(self.query_fieldnames, self._all_query_rows)
-            return
-        matched = [
-            row
-            for row in self._all_query_rows
-            if any(needle in str(v).lower() for v in row.values())
-        ]
-        self._render_results(self.query_fieldnames, matched)
+        self.browser.filter_results(self.result_filter_edit.text())
+        self._render_results(self.query_fieldnames, self.browser.rows)
 
     def _clear_result_filter(self) -> None:
         self.result_filter_edit.setText("")
@@ -890,13 +827,44 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
         else:
             self._render_results(self.query_fieldnames, self._all_query_rows)
 
+    def _confirm_large(self, typename: str, total) -> bool:
+        if not self.browser.needs_confirmation(total):
+            return True
+        return (
+            QMessageBox.question(
+                self,
+                self.tr("Large layer"),
+                self.tr(
+                    '"{}" has {} feature(s) total. Searching all pages means fetching all of them first. Continue?'
+                ).format(typename, total),
+            )
+            == QMessageBox.StandardButton.Yes
+        )
+
+    def _count_total_in_background(self, typename: str, then) -> None:
+        """Asks the server for the feature count in the background and calls
+        then(total); total is None when it can't say (a server not supporting
+        the hits request is accepted, not an error)."""
+        browser = self.browser
+
+        def done(total):
+            if total is None:
+                self._log(f"Could not get feature count (hits) for {typename!r}", False)
+            then(total)
+
+        self._bg.run(
+            "all_pages",
+            browser.count_total,
+            done,
+            lambda e: self._set_status(self.tr("Could not count: {}").format(e)),
+        )
+
     def _search_all_pages(self) -> None:
-        """Fetches every page of the current query first (hits-driven,
-        so a server capping a page below what was requested can't
-        silently truncate the result - the exact bug this pagination
-        scheme was designed to avoid), then filters the full result -
-        for finding one specific feature that might be sitting on a page
-        far beyond whatever is currently displayed."""
+        """Fetches every page first (hits-driven, so a server capping a page
+        below what was requested can't silently truncate the result), then
+        filters the full result - for finding one specific feature that
+        might sit on a page far beyond the one displayed. Counting and
+        fetching both run in the background."""
         typename = self._current_typename()
         if typename is None:
             QMessageBox.information(
@@ -914,73 +882,43 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             )
             return
 
-        gateway = self.connection_manager.current_gateway()
-        count = self._current_count()
-        try:
-            total = wfs_get_hits(gateway.base_url, typename, fetch=self.fetch)
-        except Exception as e:
-            # Falls back to an unknown total (no pre-fetch size warning)
-            # rather than blocking the search - a server not supporting
-            # the hits request is a real, accepted possibility, not
-            # treated as a fatal error for this feature.
-            total = None
-            from qgis.core import Qgis, QgsMessageLog
+        self.browser.requested_page_size = self._current_count()
+        browser = self.browser
+        self._set_status(self.tr("Counting features..."))
 
-            QgsMessageLog.logMessage(
-                f"Could not get feature count (hits) for {typename!r}: {e!r}",
-                "SIGate",
-                Qgis.MessageLevel.Info,
-            )
-
-        if total is not None and total > 2000:
-            proceed = QMessageBox.question(
-                self,
-                self.tr("Large layer"),
-                self.tr(
-                    '"{}" has {} feature(s) total. Searching all pages means fetching all of them first. Continue?'
-                ).format(typename, total),
-            )
-            if proceed != QMessageBox.StandardButton.Yes:
+        def after_count(total):
+            if not self._confirm_large(typename, total):
+                self._set_status(self.tr("Search cancelled."))
                 return
+            self._set_status(self.tr("Fetching all pages..."))
 
-        self._set_status(self.tr("Fetching all pages..."))
-        try:
-            rows, fieldnames, fmt = wfs_fetch_all_pages(
-                gateway.base_url,
-                typename,
-                page_size=count,
-                expected_total=total,
-                fetch=self.fetch,
-            )
-        except Exception as e:
-            self._set_status(self.tr("Failed to fetch all pages: {}").format(e))
-            from qgis.core import Qgis, QgsMessageLog
+            def done(found):
+                fieldnames, matched_rows, fetched = found
+                browser.apply_search(fieldnames, matched_rows)
+                matched = len(matched_rows)
+                self._render_results(browser.fieldnames, browser.rows)
+                self.prev_page_button.setEnabled(False)
+                self.next_page_button.setEnabled(False)
+                self.page_label.setText(
+                    self.tr('filtered: {} / {} match "{}" (all pages)').format(
+                        matched, fetched, needle
+                    )
+                )
+                self._set_status(
+                    self.tr("Searched all pages: {} of {} feature(s) match.").format(
+                        matched, fetched
+                    )
+                )
 
-            QgsMessageLog.logMessage(
-                f"Failed to fetch all pages for {typename!r}: {e!r}",
-                "SIGate",
-                Qgis.MessageLevel.Warning,
-            )
-            return
+            def failed(e):
+                self._set_status(self.tr("Failed to fetch all pages: {}").format(e))
+                self._log(f"Failed to fetch all pages for {typename!r}: {e!r}")
 
-        lowered = needle.lower()
-        matched = [
-            row for row in rows if any(lowered in str(v).lower() for v in row.values())
-        ]
-        self.query_filtered_mode = True
-        self._render_results(fieldnames, matched)
-        self.prev_page_button.setEnabled(False)
-        self.next_page_button.setEnabled(False)
-        self.page_label.setText(
-            self.tr('filtered: {} / {} match "{}" (all pages)').format(
-                len(matched), len(rows), needle
+            self._bg.run(
+                "search", lambda: browser.find_everywhere(needle), done, failed
             )
-        )
-        self._set_status(
-            self.tr("Searched all pages: {} of {} feature(s) match.").format(
-                len(matched), len(rows)
-            )
-        )
+
+        self._count_total_in_background(typename, after_count)
 
     # --------------------------------------------------------------- download
 
@@ -1071,12 +1009,12 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
         )
 
     def _on_download_all_pages_clicked(self) -> None:
-        """Fetches every page of the current query first (ignoring
-        whatever filter is currently displayed - this is deliberately
-        "every downloadable file this query would ever return," not just
-        what's on screen; use Download selected on a filtered view
-        instead for a targeted subset), then downloads every row with a
-        url-like field."""
+        """Fetches every page of the layer first (ignoring whatever filter
+        is currently displayed - this is deliberately "every downloadable
+        file this layer would ever return," not just what's on screen; use
+        Download selected on a filtered view for a targeted subset), then
+        downloads every row with a url-like field. Counting and fetching run
+        in the background; the questions are asked when the answers arrive."""
         typename = self._current_typename()
         if typename is None:
             QMessageBox.information(
@@ -1086,53 +1024,40 @@ class WfsSourceSelectWidget(QgsAbstractDataSourceWidget):
             )
             return
 
-        gateway = self.connection_manager.current_gateway()
-        count = self._current_count()
-        try:
-            total = wfs_get_hits(gateway.base_url, typename, fetch=self.fetch)
-        except Exception as e:
-            total = None
-            from qgis.core import Qgis, QgsMessageLog
+        self.browser.requested_page_size = self._current_count()
+        browser = self.browser
+        self._set_status(self.tr("Counting features..."))
 
-            QgsMessageLog.logMessage(
-                f"Could not get feature count (hits) for {typename!r}: {e!r}",
-                "SIGate",
-                Qgis.MessageLevel.Info,
+        def after_count(total):
+            message = self.tr(
+                'Fetch and download everything "{}" has to offer?'
+            ).format(typename)
+            if total is not None:
+                message = self.tr('"{}" has {} feature(s) total. {}').format(
+                    typename, total, message
+                )
+            if (
+                not QMessageBox.question(self, self.tr("Download all pages"), message)
+                == QMessageBox.StandardButton.Yes
+            ):
+                self._set_status(self.tr("Download cancelled."))
+                return
+            self._set_status(self.tr("Fetching all pages..."))
+
+            def failed(e):
+                self._set_status(self.tr("Failed to fetch all pages: {}").format(e))
+                self._log(f"Failed to fetch all pages for {typename!r}: {e!r}")
+
+            self._bg.run(
+                "search",
+                browser.fetch_everything,
+                lambda everything: self._download_fetched_rows(typename, everything[1]),
+                failed,
             )
 
-        message = self.tr('Fetch and download everything "{}" has to offer?').format(
-            typename
-        )
-        if total is not None:
-            message = self.tr('"{}" has {} feature(s) total. {}').format(
-                typename, total, message
-            )
-        if (
-            not QMessageBox.question(self, self.tr("Download all pages"), message)
-            == QMessageBox.StandardButton.Yes
-        ):
-            return
+        self._count_total_in_background(typename, after_count)
 
-        self._set_status(self.tr("Fetching all pages..."))
-        try:
-            rows, _, _ = wfs_fetch_all_pages(
-                gateway.base_url,
-                typename,
-                page_size=count,
-                expected_total=total,
-                fetch=self.fetch,
-            )
-        except Exception as e:
-            self._set_status(self.tr("Failed to fetch all pages: {}").format(e))
-            from qgis.core import Qgis, QgsMessageLog
-
-            QgsMessageLog.logMessage(
-                f"Failed to fetch all pages for {typename!r}: {e!r}",
-                "SIGate",
-                Qgis.MessageLevel.Warning,
-            )
-            return
-
+    def _download_fetched_rows(self, typename: str, rows) -> None:
         fields = self._choose_download_fields(rows)
         if fields is None:
             return

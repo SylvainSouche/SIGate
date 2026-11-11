@@ -18,6 +18,13 @@ PARAM_OUTPUTFORMAT = "OUTPUTFORMAT"
 PARAM_RESULTTYPE = "RESULTTYPE"
 PARAM_CQL_FILTER = "CQL_FILTER"
 PARAM_SRSNAME = "SRSNAME"
+# WCS 1.0.0 GetCoverage
+PARAM_COVERAGE = "COVERAGE"
+PARAM_CRS = "CRS"
+PARAM_RESPONSE_CRS = "RESPONSE_CRS"
+PARAM_WIDTH = "WIDTH"
+PARAM_HEIGHT = "HEIGHT"
+PARAM_FORMAT = "FORMAT"
 # Confirmed real on geo.admin.ch's own WMS and WMTS (GetCapabilities,
 # GetMap, GetFeatureInfo, GetLegendGraphic all support it) - not every
 # WMS/WMTS server honours this parameter, but it's harmless to send
@@ -28,12 +35,16 @@ PARAM_LANG = "lang"
 REQUEST_GET_CAPABILITIES = "GetCapabilities"
 REQUEST_GET_FEATURE = "GetFeature"
 REQUEST_DESCRIBE_FEATURE_TYPE = "DescribeFeatureType"
+REQUEST_DESCRIBE_COVERAGE = "DescribeCoverage"
+REQUEST_GET_COVERAGE = "GetCoverage"
 
 # --- SERVICE values ---
 SERVICE_WFS = "WFS"
+SERVICE_WCS = "WCS"
 
 # --- Protocol versions ---
 WFS_VERSION_2_0_0 = "2.0.0"
+WCS_VERSION_1_0_0 = "1.0.0"
 
 # --- OUTPUTFORMAT / RESULTTYPE values ---
 OUTPUT_FORMAT_CSV = "csv"

@@ -74,16 +74,12 @@ from sigate.sources.organisations import (
     organisation_of,
     short_label,
 )
-from sigate.sources.seed import all_seed_sources
+from sigate.api.connections import ConnectionRegistry
 from sigate.ui import settings as sigate_settings
 from sigate.sources.store import (
     AuthConfig,
     GatewayConfig,
     SourceConfig,
-    add_or_replace_source,
-    load_user_overrides,
-    merged_sources,
-    save_user_overrides,
 )
 
 
@@ -280,6 +276,10 @@ class ConnectionManager(QWidget):
     """
 
     connectionChanged = pyqtSignal(object)
+    # The country the lists are narrowed to (None = all countries), whenever
+    # it changes and when the lists are first filled: a tab uses it to load
+    # that country's services ahead of time.
+    countryChanged = pyqtSignal(object)
 
     def __init__(
         self,
@@ -356,6 +356,20 @@ class ConnectionManager(QWidget):
         self.save_button.clicked.connect(self._on_save)
         layout.addWidget(self.save_button)
 
+    @staticmethod
+    def _forget(source_key: str) -> None:
+        """A source was added, edited or removed: whatever the shared cache
+        holds for it is out of date."""
+        from sigate.qgis_adapter import shared_api
+
+        shared_api().forget(source_key)
+
+    def _registry(self) -> ConnectionRegistry:
+        """The SIGate API's view of the recorded sources, over the user
+        folder this tab was given (read again at each use, so a change made
+        elsewhere shows up)."""
+        return ConnectionRegistry(self.data_dir_provider())
+
     def _all_connection_choices(self) -> List[Tuple[SourceConfig, GatewayConfig]]:
         """One (source, gateway) pair per gateway instance of any of
         this tab's allowed type(s), across every seeded and user-added
@@ -367,7 +381,7 @@ class ConnectionManager(QWidget):
         atom-then-wfs-then-wmts ordering in sources/seed.py) is what
         determines combo order, not which gateway_types entry happened
         to be listed first."""
-        sources = merged_sources(all_seed_sources(), self.data_dir_provider())
+        sources = self._registry().sources()
         choices = []
         for source in sources:
             for gateway in source.gateways:
@@ -386,8 +400,7 @@ class ConnectionManager(QWidget):
         return list(seen.values())
 
     def _is_user_added(self, key: str) -> bool:
-        overrides = load_user_overrides(self.data_dir_provider())
-        return any(o.key == key for o in overrides)
+        return self._registry().is_user_source(key)
 
     def _label_for(
         self, source: SourceConfig, gateway: GatewayConfig, choices, short: bool = False
@@ -537,6 +550,7 @@ class ConnectionManager(QWidget):
         self._fill_connections(choices, country, organisation, select_key, select_role)
         self._update_button_state()
         self._emit_current()
+        self.countryChanged.emit(country)
 
     def _identity(self):
         current = self.combo.currentData()
@@ -566,6 +580,7 @@ class ConnectionManager(QWidget):
         )
         sigate_settings.set_last_organisation_filter(organisation)
         self._refill_keeping_selection(country, organisation)
+        self.countryChanged.emit(country)
 
     def _on_organisation_changed(self, _index: int) -> None:
         organisation = self.organisation_combo.currentData()
@@ -581,6 +596,10 @@ class ConnectionManager(QWidget):
             has_selection and self._is_user_added(current.key) if current else False
         )
 
+    def current_country(self) -> Optional[str]:
+        """The country the lists are narrowed to; None for all countries."""
+        return self.country_combo.currentData() if self.country_combo.count() else None
+
     def current_connection(self) -> Optional[SourceConfig]:
         current = self.combo.currentData()
         return current[0] if current else None
@@ -593,6 +612,22 @@ class ConnectionManager(QWidget):
         which entry is actually selected."""
         current = self.combo.currentData()
         return current[1] if current else None
+
+    def current_connection_id(self) -> Optional[str]:
+        """The API id (see sigate.api) of the selected entry:
+        source key, gateway type and the entry's index among the source's
+        gateways of that type."""
+        current = self.combo.currentData()
+        if not current:
+            return None
+        source, gateway = current
+        same_type = [
+            g for g in source.gateways if g.gateway_type == gateway.gateway_type
+        ]
+        index = next((i for i, g in enumerate(same_type) if g is gateway), None)
+        if index is None:
+            index = same_type.index(gateway)
+        return f"{source.key}:{gateway.gateway_type}:{index}"
 
     def _emit_current(self) -> None:
         self.connectionChanged.emit(self.current_connection())
@@ -626,7 +661,8 @@ class ConnectionManager(QWidget):
                     self.tr("A connection with this key already exists."),
                 )
                 return
-            add_or_replace_source(self.data_dir_provider(), new_source)
+            self._registry().save_source(new_source)
+            self._forget(new_source.key)
             self.reload_connections(select_key=new_source.key)
 
     def _on_edit(self) -> None:
@@ -657,7 +693,8 @@ class ConnectionManager(QWidget):
         dialog = ConnectionEditDialog(gateway_type, existing=current, parent=self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             updated = dialog.get_source_config()
-            add_or_replace_source(self.data_dir_provider(), updated)
+            self._registry().save_source(updated)
+            self._forget(updated.key)
             self.reload_connections(select_key=updated.key)
 
     def _on_delete(self) -> None:
@@ -671,12 +708,8 @@ class ConnectionManager(QWidget):
         )
         if proceed != QMessageBox.StandardButton.Yes:
             return
-        remaining = [
-            o
-            for o in load_user_overrides(self.data_dir_provider())
-            if o.key != current.key
-        ]
-        save_user_overrides(self.data_dir_provider(), remaining)
+        self._registry().remove_source(current.key)
+        self._forget(current.key)
         self.reload_connections()
 
     def _on_load(self) -> None:
@@ -714,7 +747,8 @@ class ConnectionManager(QWidget):
                 Qgis.MessageLevel.Warning,
             )
             return
-        add_or_replace_source(self.data_dir_provider(), loaded)
+        self._registry().save_source(loaded)
+        self._forget(loaded.key)
         self.reload_connections(select_key=loaded.key)
 
     def _on_save(self) -> None:

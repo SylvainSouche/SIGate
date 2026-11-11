@@ -365,6 +365,12 @@
     "status": "asserted",
     "type": "impl"
   },
+  "impl-sigate-controllers-adapter": {
+    "active": true,
+    "id": "0f87-6af2-0912-664f",
+    "status": "asserted",
+    "type": "impl"
+  },
   "impl-sources-doc": {
     "active": true,
     "id": "0f87-6aee-df91-722f",

@@ -96,12 +96,13 @@ def test_widget_construction_registers_both_providers(qgis_app):
     plugin = SigatePlugin(iface=None)
     plugin.initGui()
     try:
-        # The plugin now registers four providers: WM(T)S, Bulk Listing,
-        # WFS and ArcGIS REST. This count is expected to grow again as further tabs
+        # The plugin now registers five providers: WM(T)S, Bulk Listing,
+        # WFS, ArcGIS REST and WCS. This count is expected to grow again as further tabs
         # are added.
-        assert len(registry.providers()) == before + 4
+        assert len(registry.providers()) == before + 5
         assert len(registry.providersByKey("sigate_bulk_listing")) == 1
         assert len(registry.providersByKey("sigate_wmts_wms")) == 1
+        assert len(registry.providersByKey("sigate_wcs")) == 1
     finally:
         plugin.unload()
     assert len(registry.providers()) == before

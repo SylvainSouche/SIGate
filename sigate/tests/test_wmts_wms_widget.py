@@ -142,7 +142,9 @@ def test_collect_layer_choices_for_gateway_includes_auth_gated_gateway_via_authc
     assert all(c.authcfg_id == "authcfg_private" for c in private_choices)
 
 
-def test_collect_layer_choices_for_gateway_empty_when_authcfg_provisioning_fails():
+def test_collect_layer_choices_for_gateway_empty_when_authcfg_provisioning_fails(
+    qgis_app,
+):  # logs through QgsMessageLog, which needs the application
     from sigate.ui.wmts_wms_widget import collect_layer_choices_for_gateway
 
     source = _two_gateway_source()
@@ -193,10 +195,13 @@ def test_collect_layer_choices_attaches_apikey_header_for_private_gateway_listin
         marker_fetch.header_value = header_value
         return marker_fetch
 
+    # the listing goes through the SIGate API, whose gateway calls are these
     monkeypatch.setattr(
-        widget_module, "wmts_get_capabilities", fake_wmts_get_capabilities
+        "sigate.gateways.wmts_wms.wmts_get_capabilities", fake_wmts_get_capabilities
     )
-    monkeypatch.setattr(widget_module, "fetch_with_header", fake_fetch_with_header)
+    monkeypatch.setattr(
+        "sigate.gateways.atom.fetch_with_header", fake_fetch_with_header
+    )
 
     widget_module.collect_layer_choices_for_gateway(
         source, public_gateway, fetch=None, authcfg_provisioner=lambda *a, **k: None
@@ -245,7 +250,9 @@ def test_collect_layer_choices_for_gateway_finds_every_real_layer_not_just_one()
     }
 
 
-def test_collect_layer_choices_empty_when_capabilities_fetch_fails():
+def test_collect_layer_choices_empty_when_capabilities_fetch_fails(
+    qgis_app,
+):  # logs through QgsMessageLog, which needs the application
     """A capabilities-fetch failure must not raise out of the tab - it
     should just contribute no layers."""
     from sigate.ui.wmts_wms_widget import collect_layer_choices_for_gateway
@@ -1095,3 +1102,16 @@ def test_wms_only_gateway_lists_its_layers_via_the_wms_fallback(qgis_app):
     assert "tileMatrixSet" not in uri
     assert "crs=EPSG:3857" in uri
     assert "url=https://x.test/wms" in uri
+
+
+def test_a_failed_listing_says_why_in_the_status_line(qgis_app):
+    """A listing that times out used to read "0 layer(s) found", with the
+    reason only in the log panel."""
+
+    def timing_out(url):
+        raise TimeoutError("The read operation timed out")
+
+    widget = _make_widget(qgis_app, fetch=timing_out)
+    assert widget.choices == []
+    assert "timed out" in widget.status_label.text()
+    assert "0 layer" not in widget.status_label.text()

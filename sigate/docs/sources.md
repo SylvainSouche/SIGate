@@ -46,7 +46,7 @@ Sources that were researched but are *not* bundled live in [`candidate_sources.m
 | Canton du Valais, avalanches (`valais_ch`) | Switzerland | ArcGIS REST, WMS | ArcGIS REST, WM(T)S | None | Working (live-checked 2026-11-07) |
 | Kanton Uri, geoportal (`uri_ch`) | Switzerland | WFS, WMS | WFS, WM(T)S | None | Working (live-checked 2026-11-07) |
 | Kartverket (`kartverket_no`) | Norway | WMS, WMTS | WM(T)S | None | Working (live-checked 2026-11-07) |
-| Landmælingar Íslands (`lmi_is`) | Iceland | WMS, WMTS | WM(T)S | None | Working (live-checked 2026-11-07) |
+| Landmælingar Íslands (`lmi_is`) | Iceland | WFS, WCS, WMS, WMTS | WFS, WM(T)S (WCS: API only) | None | Working (live-checked 2026-11-07; WFS and WCS added and checked 2026-11-10) |
 | Lechner Knowledge Centre (`lechner_hu`) | Hungary | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
 | IGM (`igm_ec`) | Ecuador | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
 | IGN (`ign_ar`) | Argentina | WMS | WM(T)S | None | Working (live-checked 2026-11-07) |
@@ -567,6 +567,12 @@ The National Land Survey of Iceland. The WMS capabilities name the service Arcti
 ### WMS — WM(T)S tab
 - Iceland geodata (WMS, 550 layers): `https://gis.lmi.is/geoserver/ows`
 - Web-mercator cache incl. DEM slope (WMS, 28 layers): `https://gis.lmi.is/mapcache/web-mercator`
+
+### WFS — WFS tab
+- Iceland vector data (WFS 2.0.0, 500 feature types): `https://gis.lmi.is/geoserver/ows`. About 40 workspaces on one GeoServer: the survey's own `IS_50V` and `LMI_vektor`, and also statistics (`Hagstofan`), the unsettled-areas commission (`obyggdanefnd`), heritage (`Minjastofnun`), telecoms (`fjarskiptastofa`), weather (`vedur`), `CORINE` and `INSPIRE`. Added 2026-11-10: only the WMS and WMTS below had been seeded, so none of these vector layers could be queried or exported.
+
+### WCS — API only (no tab yet)
+- Iceland coverages (WCS 1.0.0, 23 rasters): `https://gis.lmi.is/geoserver/ows`. Land cover (`High_Resolution_Layer`), wind and air density at 50 m, ground-motion velocities (EGMS), thermal imagery and others. Listed and downloaded through the API (`session.describe_coverage`, `session.download_coverage`, the `coverage` and `download-coverage` commands); a GetCoverage returned a GeoTIFF when checked. The capabilities advertise `ogc.gis.is` for GetCoverage; the same requests are sent to the host above.
 
 ### WMTS — WM(T)S tab
 - Iceland tile layers (WMTS, 51 layers): `https://gis.lmi.is/geoserver/gwc/service/wmts`

@@ -14,7 +14,7 @@ Implemented and in active use — not a released, publicly-submitted QGIS plugin
 
 ## Installation
 
-See [`docs/install_guide.md`](sigate/docs/install_guide.md).
+See [`docs/install_guide.md`](sigate/docs/install_guide.md). To use only the API from Python (no QGIS): `pip install .`, then `python3 -m sigate.api --help`; see [`docs/api.md`](sigate/docs/api.md).
 
 ## Documentation
 
@@ -22,6 +22,7 @@ Everything lives under [`sigate/docs/`](sigate/docs/):
 
 | File | What it's for |
 |---|---|
+| `api.md` | **Guide for third parties**: using SIGate from another QGIS plugin or a Python script, with worked recipes. The full reference of every public name is `sigate/api/reference.md` (generated; `python3 -m sigate.api reference`). |
 | `spec.md` | The current, real architecture — what's implemented and how, checked against the actual code. |
 | `dev_workflow.md` | Coding rules, plus a detailed, append-only history of every fix and feature, in the order they actually happened. |
 | `version.md` | One entry per delivered version — "what shipped in version X." |
@@ -38,7 +39,8 @@ make test      # full automated test suite (pure-Python + QGIS-dependent, if a Q
 make lint       # ruff check
 make format     # ruff format
 make distrib    # build sigate-<version>.zip
-make increment  # bump metadata.txt's version (X.Y.Z -> X.Y.Z+1)
+make increment  # bump metadata.txt's version (X.Y.Z -> X.Y.Z+1): one version per build, `make distrib` refuses to rebuild a version that already has a zip
+make api-docs   # regenerate sigate/api/reference.md from the docstrings (a test fails when it is stale)
 make verify     # full sweep: lint, format check, tests, then distrib and re-extract to confirm the zip itself is correct
 make clean      # remove __pycache__/.ruff_cache/.pytest_cache and any built zip
 ```
@@ -52,14 +54,17 @@ See `make help` (or just `make` with no target) for the full list, and `docs/dev
 ├── LICENSE
 ├── README.md              # this file
 ├── Makefile
-├── pyproject.toml         # ruff configuration
+├── pyproject.toml         # ruff configuration; `pip install .` installs the pure-Python API
 ├── .gitignore
 └── sigate/                # the actual plugin - this directory is what gets zipped and installed into QGIS
     ├── metadata.txt
+    ├── api/               # the service API (pure Python): connections, layers, features, export, listings, downloads, cache; reference.md
+    ├── controllers/       # what each tab does, no widgets (pure Python)
+    ├── qgis_adapter/      # API results -> QGIS objects (layers, canvas, network); the only service-layer code that imports QGIS
     ├── gateways/          # pure-Python fetch/parse logic, no Qt dependency
     ├── download/          # the download/extraction/integrity pipeline, gateway-agnostic
     ├── sources/           # bundled + user-configured source definitions
-    ├── ui/                # Qt widgets - the only QGIS-dependent layer
+    ├── ui/                # Qt widgets: thin views over controllers and the API
     ├── docs/               # everything listed in the table above
     ├── i18n/
     └── tests/

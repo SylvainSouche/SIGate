@@ -22,6 +22,14 @@ class ProtocolNotSupported(SigateError):
     """The connection's protocol has no layer listing in this API version."""
 
 
+class InvalidRequest(SigateError):
+    """What the caller asked for cannot be sent to the service: a bbox outside the coverage, a CRS or format it does not offer, a missing size."""
+
+
+class CoverageTooLarge(InvalidRequest):
+    """The raster asked for would have more pixels than max_pixels allows. Ask for a smaller bbox or a coarser resolution, or raise max_pixels on purpose."""
+
+
 class ServiceError(SigateError):
     """The service did not answer, or answered with something unusable.
     The original exception is kept as __cause__."""

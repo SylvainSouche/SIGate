@@ -236,6 +236,7 @@ def arcgis_build_query_url(
     count_only: bool = False,
     return_geometry: bool = False,
     order_by: Optional[str] = None,
+    output: str = "json",
 ) -> str:
     """A layer query URL. `bbox` is (xmin, ymin, xmax, ymax) in `bbox_wkid`
     (always x,y: ArcGIS has no axis-order ambiguity, unlike OGC CRS
@@ -244,7 +245,7 @@ def arcgis_build_query_url(
         "where": where.strip() or "1=1",
         "outFields": out_fields,
         "returnGeometry": "true" if return_geometry else "false",
-        "f": "json",
+        "f": output,
     }
     if count_only:
         params["returnCountOnly"] = "true"
@@ -294,6 +295,38 @@ def _display_value(value, field_type: str) -> str:
         except (OverflowError, OSError, ValueError):
             return str(value)
     return str(value)
+
+
+def arcgis_query_geojson(
+    base_url: str,
+    layer_id: int,
+    where: str = "1=1",
+    bbox: Optional[Tuple[float, float, float, float]] = None,
+    bbox_wkid: Optional[int] = None,
+    offset: int = 0,
+    count: int = DEFAULT_PAGE_SIZE,
+    fetch: Optional[Callable] = None,
+) -> Tuple[List[dict], bool]:
+    """One page of features as GeoJSON, geometry included (WGS 84, as
+    ArcGIS writes GeoJSON): (features, more_available)."""
+    url = arcgis_build_query_url(
+        base_url,
+        layer_id,
+        where=where,
+        bbox=bbox,
+        bbox_wkid=bbox_wkid,
+        offset=offset,
+        count=count,
+        return_geometry=True,
+        output="geojson",
+    )
+    payload = _get_json(url, fetch)
+    if "features" not in payload:
+        raise ArcGisRestError("the server's answer carried no GeoJSON features")
+    return payload["features"], bool(
+        payload.get("exceededTransferLimit")
+        or (payload.get("properties") or {}).get("exceededTransferLimit")
+    )
 
 
 def arcgis_query_rows(

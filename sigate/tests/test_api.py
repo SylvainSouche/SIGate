@@ -239,9 +239,13 @@ def test_command_line_prints_json(capsys):
     assert cli_main(["layers", "no:such:0"]) == 1
 
 
-def test_the_api_package_imports_neither_qgis_nor_qt():
+def test_the_api_and_controllers_import_neither_qgis_nor_qt():
     banned = ("qgis", "PyQt5", "PyQt6", "PySide")
-    for path in Path(__file__).resolve().parents[1].joinpath("api").glob("*.py"):
+    root = Path(__file__).resolve().parents[1]
+    paths = list(root.joinpath("api").glob("*.py")) + list(
+        root.joinpath("controllers").glob("*.py")
+    )
+    for path in paths:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
             names = []
             if isinstance(node, ast.Import):
@@ -281,3 +285,156 @@ def test_features_of_an_unsupported_protocol_raise(api):
     session = api.connect("demo_fr:wmts_wms:0")
     with pytest.raises((ProtocolNotSupported, KeyError)):
         session.features("slope")
+
+
+def test_whole_sources_can_be_saved_and_removed_through_the_registry(tmp_path):
+    from sigate.api.connections import ConnectionRegistry
+
+    registry = ConnectionRegistry(tmp_path, SEED)
+    assert not registry.is_user_source("demo_fr")
+    mine = SourceConfig(
+        key="mine",
+        display_name="Mine",
+        country="France",
+        gateways=[GatewayConfig("wfs", "https://m.test/wfs")],
+    )
+    registry.save_source(mine)
+    assert registry.is_user_source("mine")
+    assert "mine" in [s.key for s in registry.sources()]
+    # a user source with a built-in's key replaces it
+    registry.save_source(SourceConfig("demo_fr", "Mine too", "France", gateways=[]))
+    assert [s.display_name for s in registry.sources() if s.key == "demo_fr"] == [
+        "Mine too"
+    ]
+    registry.remove_source("demo_fr")
+    registry.remove_source("mine")
+    assert [s.key for s in registry.sources()] == ["demo_fr", "demo_ch"]
+    registry.remove_source("demo_ch")  # a built-in one is not touched
+    assert "demo_ch" in [s.key for s in registry.sources()]
+
+
+def test_the_api_reference_is_current():
+    """sigate/api/reference.md is generated from the docstrings; after changing
+    a public signature or docstring run `make api-docs`."""
+    from sigate.api import _reference
+
+    assert _reference.main(["--check"]) == 0
+
+
+def test_every_public_name_of_the_three_packages_is_documented():
+    import ast
+
+    root = Path(__file__).resolve().parents[1]
+    missing = []
+    for pkg in ("api", "controllers", "qgis_adapter"):
+        for path in sorted(root.joinpath(pkg).glob("*.py")):
+            if path.name.startswith("_") and path.name != "__init__.py":
+                continue
+            tree = ast.parse(path.read_text(encoding="utf8"))
+            if not ast.get_docstring(tree):
+                missing.append(f"{pkg}/{path.name} (module)")
+            for node in ast.walk(tree):
+                if (
+                    isinstance(node, (ast.FunctionDef, ast.ClassDef))
+                    and not node.name.startswith("_")
+                    and not ast.get_docstring(node)
+                ):
+                    missing.append(f"{pkg}/{path.name}:{node.lineno} {node.name}")
+    assert not missing, "undocumented public names: " + ", ".join(missing)
+
+
+def test_the_command_line_help_lists_every_command(capsys):
+    with pytest.raises(SystemExit) as stop:
+        cli_main(["--help"])
+    assert stop.value.code == 0
+    text = capsys.readouterr().out
+    for command in (
+        "countries",
+        "organisations",
+        "connections",
+        "layers",
+        "uri",
+        "features",
+        "export",
+        "coverage",
+        "download-coverage",
+        "browse",
+        "reference",
+    ):
+        assert command in text
+    assert "examples:" in text
+
+
+def test_the_reference_command_prints_the_reference(capsys):
+    assert cli_main(["reference"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("# SIGate API reference") and "class `SigateApi" in out
+
+
+def test_the_guide_only_names_calls_that_exist():
+    """docs/api.md shows code; every `variable.name` it uses for the API objects
+    must exist on the class that variable holds, so the guide cannot drift."""
+    import dataclasses
+    import re
+
+    from sigate.api import (
+        AuthConfig,
+        Connection,
+        CoverageCut,
+        CoverageDetail,
+        CoverageResult,
+        ExportResult,
+        FeaturePage,
+        FileEntry,
+        LayerDetail,
+        LayerSource,
+        Listing,
+        PrefetchJob,
+        Session,
+    )
+    from sigate.controllers import AddRequest, BulkBrowser, FeatureBrowser
+
+    holders = {
+        "session": [Session],
+        "api": [SigateApi],
+        "browser": [FeatureBrowser, BulkBrowser],
+        "job": [PrefetchJob],
+        "listing": [Listing],
+        "entry": [FileEntry],
+        "page": [FeaturePage],
+        "result": [ExportResult],
+        "raster": [CoverageResult],
+        "cut": [CoverageCut],
+        "coverage": [CoverageDetail],
+        "request": [AddRequest],
+        "detail": [LayerDetail],
+        "source": [LayerSource],
+        "c": [Connection],
+        "links": [list],
+        "layer": [object],
+    }
+    guide = Path(__file__).resolve().parents[1].joinpath("docs", "api.md").read_text()
+    code = "\n".join(re.findall(r"```python\n(.*?)```", guide, re.S))
+    problems = []
+    for variable, name in re.findall(r"\b([a-z_]+)\.([A-Za-z_]+)", code):
+        classes = holders.get(variable)
+        if not classes or classes in ([list], [object]):
+            continue
+        ok = False
+        for cls in classes:
+            fields = (
+                {f.name for f in dataclasses.fields(cls)}
+                if dataclasses.is_dataclass(cls)
+                else set()
+            )
+            module_source = Path(
+                __import__(cls.__module__, fromlist=["x"]).__file__
+            ).read_text()
+            if hasattr(cls, name) or name in fields or f"self.{name}" in module_source:
+                ok = True
+        if not ok:
+            problems.append(f"{variable}.{name}")
+    assert not problems, "the guide names things that do not exist: " + ", ".join(
+        problems
+    )
+    assert AuthConfig  # exported for add_connection

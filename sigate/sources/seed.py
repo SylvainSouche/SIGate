@@ -1755,6 +1755,26 @@ LMI_IS = SourceConfig(
             base_url="https://gis.lmi.is/geoserver/ows",
             extra={"role": "Iceland geodata (WMS, 550 layers)", "service": "wms"},
         ),
+        # The same GeoServer also serves vector data (WFS 2.0.0, 500 feature types in
+        # about 40 workspaces: IS_50V and LMI_vektor from the survey itself, but also
+        # Hagstofan statistics, obyggdanefnd, Minjastofnun heritage, vedur weather,
+        # fjarskiptastofa telecoms, CORINE, INSPIRE...). Checked live 2026-11-10: the
+        # list loads and rows come back. Only the WMS and WMTS were seeded before.
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://gis.lmi.is/geoserver/ows",
+            extra={"role": "Iceland vector data (WFS, 500 feature types)"},
+        ),
+        # ... and rasters as data (WCS 1.0.0, 23 coverages: land cover, wind and
+        # air density, ground-motion velocities, thermal imagery). Checked live
+        # 2026-11-10: the list loads and a GetCoverage returns a GeoTIFF. The
+        # capabilities advertise ogc.gis.is as the GetCoverage address; this host
+        # answers the same requests, and is the one used.
+        GatewayConfig(
+            gateway_type="wcs",
+            base_url="https://gis.lmi.is/geoserver/ows",
+            extra={"role": "Iceland coverages (WCS, 23 rasters)"},
+        ),
         GatewayConfig(
             gateway_type="wmts_wms",
             base_url="https://gis.lmi.is/geoserver/gwc/service/wmts",

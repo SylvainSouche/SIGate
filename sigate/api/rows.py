@@ -97,6 +97,7 @@ def filename_from_url(href: str) -> str:
 
 
 def filename_for(row: dict) -> Optional[str]:
+    """The file name a feature row declares for its download (from a name-like column), or None."""
     for key in _FILENAME_FIELD_NAMES:
         if row.get(key):
             return row[key]

@@ -54,28 +54,23 @@ from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsP
 from qgis.utils import iface
 
 from sigate.download import pipeline
-from sigate.gateways.atom import fetch_with_header
+from dataclasses import replace
+
+from sigate.api import SigateApi
+from sigate.api.layers import default_fetch_for
+from sigate.qgis_adapter import BackgroundRunner, make_api, shared_api
+from sigate.api.uris import WMS_PROVIDER_KEY  # noqa: F401  (kept for callers)
 from sigate.gateways.wmts_export import (
     build_gdal_http_headers_config,
     estimate_export_size,
     wmts_def_cache_filename,
 )
-from sigate.gateways.wmts_wms import (
-    build_qgis_wms_uri,
-    wms_choose_crs,
-    wms_get_capabilities,
-    wmts_get_capabilities,
-)
-
 from . import settings as sigate_settings
 from .authcfg import ensure_authcfg_for_gateway
 from .connection_manager import ConnectionManager
 from .layer_groups import emit_in_scope, group_scope
 from .wmts_export_dialog import run_modal
 from .wmts_zoom_level_dialog import choose_zoom_level
-
-# QGIS's native provider key for both WMS and WMTS connections.
-WMS_PROVIDER_KEY = "wms"
 
 
 def _log_exception(context: str, exception: Exception) -> None:
@@ -88,159 +83,176 @@ def _log_exception(context: str, exception: Exception) -> None:
     )
 
 
+class _LayerInfo:
+    """The layer facts the clipped-area export reads (identifier, style,
+    declared CRSes), taken from the API's LayerEntry."""
+
+    def __init__(self, layer) -> None:
+        self._layer = layer
+
+    @property
+    def identifier(self) -> str:
+        return self._layer.name
+
+    @property
+    def title(self) -> str:
+        return self._layer.title
+
+    @property
+    def crs(self):
+        # only a plain WMS layer has CRSes of its own; a tiled one takes its
+        # CRS from its tile matrix set
+        return list(self._layer.crs) if self._layer.protocol == "wms" else []
+
+    @property
+    def default_style(self) -> str:
+        return self._layer.styles[0] if self._layer.styles else ""
+
+    @property
+    def default_format(self) -> str:
+        return self._layer.formats[0] if self._layer.formats else "image/png"
+
+    @property
+    def default_tilematrixset(self):
+        return self._layer.extra.get("tilematrixset") or None
+
+
 class LayerChoice:
-    """One selectable entry: a real layer discovered from a source's
-    GetCapabilities response, paired with enough information to build a
-    working connection string for it."""
+    """One selectable entry: a layer of the connected service (an API
+    LayerEntry) with the session that can build its connection string."""
 
     def __init__(
         self,
         source_display_name: str,
         base_url: str,
-        layer_info,
-        tilematrixsets,
+        layer,
+        session,
         authcfg_id: Optional[str] = None,
     ) -> None:
         self.source_display_name = source_display_name
         self.base_url = base_url
-        self.layer_info = layer_info
-        self.tilematrixsets = tilematrixsets
+        self.layer = layer
+        self.session = session
         self.authcfg_id = authcfg_id
 
     @property
+    def layer_info(self) -> _LayerInfo:
+        return _LayerInfo(self.layer)
+
+    @property
+    def tilematrixsets(self):
+        return self.session.tilematrixsets
+
+    @property
     def label(self) -> str:
-        return (
-            f"{self.layer_info.identifier} - {self.layer_info.title}"
-            if self.layer_info.title
-            else self.layer_info.identifier
-        )
+        return self.layer.label
+
+    @staticmethod
+    def _crs_ok(crs: str) -> bool:
+        return QgsCoordinateReferenceSystem(crs).isValid()
 
     def effective_crs_and_tilematrixset(self):
         """The tilematrixset id and CRS this layer will actually be used
-        with - shared by build_uri (the live "Add to map" handoff) and
-        the "Export clipped area" path, so both agree on which CRS a
-        clip bbox needs to be expressed in.
-
-        Falls back to EPSG:3857 not only when no tilematrixset is
-        found at all, but also when one is found and its declared CRS
-        turns out to be unresolvable (QgsCoordinateReferenceSystem(...)
-        .isValid() is False) - the real reported bug this guards
-        against: gateways.base.urn_to_epsg can decode a URN or a known
-        non-standard alias, but can't anticipate every possible bad
-        server declaration, and a server-declared CRS string was
-        previously trusted all the way into the resulting QGIS
-        connection string with no validation at all."""
-        tilematrixset_id = self.layer_info.default_tilematrixset
-        crs = "EPSG:3857"
-        if tilematrixset_id is None and self.layer_info.crs:
-            # A plain WMS layer: its own declared coordinate systems.
-            return None, wms_choose_crs(
-                self.layer_info.crs,
-                lambda c: QgsCoordinateReferenceSystem(c).isValid(),
-            )
-        if tilematrixset_id and tilematrixset_id in self.tilematrixsets:
-            declared_crs = self.tilematrixsets[tilematrixset_id].crs
-            if QgsCoordinateReferenceSystem(declared_crs).isValid():
-                crs = declared_crs
-        return tilematrixset_id, crs
+        with - shared by build_uri (the live "Add to map" handoff) and the
+        "Export clipped area" path, so both agree on which CRS a clip bbox
+        needs to be expressed in. Falls back to EPSG:3857 when a server
+        declares a CRS QGIS cannot resolve (see Session.raster_target)."""
+        return self.session.raster_target(self.layer, self._crs_ok)
 
     def build_uri(self) -> str:
-        tilematrixset_id, crs = self.effective_crs_and_tilematrixset()
-        return build_qgis_wms_uri(
-            self.base_url,
-            layer=self.layer_info.identifier,
-            tile_matrix_set=tilematrixset_id,
-            style=self.layer_info.default_style,
-            crs=crs,
-            image_format=self.layer_info.default_format,
-            authcfg=self.authcfg_id,
-            wms=tilematrixset_id is None and bool(self.layer_info.crs),
-        )
+        return self.session.layer_source(
+            self.layer, authcfg=self.authcfg_id, crs_validator=self._crs_ok
+        ).uri
 
 
-def collect_layer_choices_for_gateway(
-    source, gateway_config, fetch=None, authcfg_provisioner=None
-):
-    """Fetches real GetCapabilities for exactly one wmts_wms gateway
-    instance and returns every layer actually found on it.
-
-    Auth-gated gateways are provisioned an authcfg (via
-    authcfg_provisioner, defaulting to sigate.ui.authcfg's real
-    ensure_authcfg_for_gateway) rather than being skipped - if
-    provisioning fails, an empty list is returned rather than layers
-    offered with no working authentication.
-    """
-    if source is None or gateway_config is None:
-        return []
+def provision_authcfg(source, gateway_config, authcfg_provisioner=None, errors=None):
+    """Makes sure an auth-gated gateway has its QGIS authentication
+    configuration (via authcfg_provisioner, defaulting to sigate.ui.authcfg's
+    real ensure_authcfg_for_gateway). Returns (ok, authcfg id or None): not
+    ok when provisioning failed, since layers offered with no working
+    authentication would be worse than none. This touches QGIS's
+    authentication database: call it on the interface thread."""
     if authcfg_provisioner is None:
         authcfg_provisioner = ensure_authcfg_for_gateway
-
     gateway_role = gateway_config.extra.get("role", "default")
     try:
-        authcfg_id = authcfg_provisioner(source.key, gateway_role, gateway_config.auth)
+        return True, authcfg_provisioner(source.key, gateway_role, gateway_config.auth)
     except Exception as e:
         _log_exception(
             f"Could not provision authcfg for {source.key!r}/{gateway_role!r}", e
         )
-        return []
+        if errors is not None:
+            errors.append(str(e))
+        return False, None
 
-    # The authcfg above only covers the final tile-serving connection
-    # QGIS's own provider will make once a layer is added to the map.
-    # Listing this gateway's own layers is a separate, earlier request
-    # SIGate makes itself (to parse GetCapabilities) - if the gateway
-    # requires an apikey header, that header has to be attached here too,
-    # or the listing request itself gets rejected and this gateway's
-    # layers silently disappear, indistinguishable from an unreachable
-    # server. Only applied when the caller hasn't already injected their
-    # own fetch (e.g. tests, which don't care about headers at all).
-    capabilities_fetch = fetch
-    if (
-        capabilities_fetch is None
-        and gateway_config.auth.kind == "apikey_header"
-        and gateway_config.auth.header_name
-    ):
-        capabilities_fetch = fetch_with_header(
-            gateway_config.auth.header_name, gateway_config.auth.value or ""
-        )
 
-    try:
-        layers, tilematrixsets = [], {}
-        # A gateway declared as a plain WMS (extra service=wms) skips the
-        # WMTS attempt; an undeclared one tries WMTS first and falls back
-        # to WMS when that finds nothing - a user-added connection
-        # shouldn't need to say which it is.
-        wmts_error = None
-        if gateway_config.extra.get("service", "").lower() != "wms":
-            try:
-                layers, tilematrixsets = wmts_get_capabilities(
-                    gateway_config.base_url,
-                    fetch=capabilities_fetch,
-                    lang=sigate_settings.get_locale(),
-                )
-            except Exception as e:
-                wmts_error = e
-        if not layers:
-            try:
-                layers = wms_get_capabilities(
-                    gateway_config.base_url, fetch=capabilities_fetch
-                )
-            except Exception as wms_error:
-                raise wmts_error or wms_error
-    except Exception as e:
-        _log_exception(
-            f"Could not fetch capabilities from {gateway_config.base_url!r}", e
-        )
-        return []
+def list_session_layers(api, connection_id):
+    """Connects and lists the layers: (session, layers). Asks the service, so
+    a user interface runs it on a worker thread."""
+    session = api.session(connection_id)
+    return session, session.layers()
+
+
+def make_layer_choices(source, gateway_config, session, layers, authcfg_id):
+    """The selectable entries for the layers of one gateway."""
     return [
         LayerChoice(
             source.display_name,
             gateway_config.base_url,
-            layer_info,
-            tilematrixsets,
+            layer,
+            session,
             authcfg_id=authcfg_id,
         )
-        for layer_info in layers
+        for layer in layers
     ]
+
+
+def collect_layer_choices_for_gateway(
+    source,
+    gateway_config,
+    fetch=None,
+    authcfg_provisioner=None,
+    errors=None,
+    api=None,
+    connection_id=None,
+):
+    """Every layer found on exactly one wmts_wms gateway instance, through
+    the SIGate API, blocking until the service answers (the tab itself does
+    the three steps separately so as not to block).
+
+    Auth-gated gateways are provisioned an authcfg rather than being skipped -
+    if provisioning fails, an empty list is returned rather than layers
+    offered with no working authentication. The listing request itself
+    carries the gateway's API-key header (the API's default transport) unless
+    the caller injects its own fetch. When `errors` (a list) is given, the
+    reason for an empty result is appended to it as text. With `api` and
+    `connection_id` the listing comes from that API's cached session (the
+    interface's shared one), otherwise from a throwaway one.
+    """
+    if source is None or gateway_config is None:
+        return []
+    ok, authcfg_id = provision_authcfg(
+        source, gateway_config, authcfg_provisioner, errors
+    )
+    if not ok:
+        return []
+
+    if api is None or connection_id is None:
+        one_gateway = replace(source, gateways=[gateway_config])
+        api = SigateApi(
+            seed_sources=[one_gateway], fetch=fetch, lang=sigate_settings.get_locale()
+        )
+        connection_id = f"{source.key}:{gateway_config.gateway_type}:0"
+    try:
+        session, layers = list_session_layers(api, connection_id)
+    except Exception as e:
+        _log_exception(
+            f"Could not fetch capabilities from {gateway_config.base_url!r}", e
+        )
+        if errors is not None:
+            errors.append(str(e))
+        return []
+    return make_layer_choices(source, gateway_config, session, layers, authcfg_id)
 
 
 class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
@@ -267,8 +279,43 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
         # can never arrive.
         self.authcfg_provisioner = authcfg_provisioner
         self.choices = []
+        # Anything that asks a service runs here, off the interface thread.
+        self._bg = BackgroundRunner(self)
         self._build_ui()
         self._load_initial_connection()
+
+    def _transport_for(self, gateway):
+        """The injected `fetch` (read at call time), else the API's default
+        for the gateway."""
+        if self.fetch is not None:
+            return self.fetch
+        return default_fetch_for(gateway)
+
+    def _api(self):
+        """The cached API the tabs share, unless a test injected its own
+        transport: then a private one (no cache) over the connection list
+        this tab's manager reads."""
+        if self.fetch is None:
+            return shared_api()
+        return make_api(
+            data_dir=self.connection_manager.data_dir_provider(),
+            fetch_factory=self._transport_for,
+            cache_ttl=0,
+        )
+
+    @property
+    def api(self):
+        return self._api()
+
+    def _prefetch_country(self, country) -> None:
+        """The country in the lists changed: load that country's services in
+        the background, dropping the previous country's queue. A tab opened
+        later finds its listing ready, or waits for the one in flight."""
+        if self.fetch is not None or not country:
+            return
+        api = shared_api()
+        if api.prefetch_enabled:
+            api.prefetch(country=country)
 
     def _build_ui(self) -> None:
         layout = QVBoxLayout(self)
@@ -281,6 +328,7 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
             parent=self,
         )
         self.connection_manager.connectionChanged.connect(self._on_connection_changed)
+        self.connection_manager.countryChanged.connect(self._prefetch_country)
         source_row.addWidget(self.connection_manager)
         layout.addLayout(source_row)
 
@@ -311,21 +359,53 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
         # ConnectionManager's own constructor already fired connectionChanged
         # once internally, before our slot was connected to it - picked up
         # explicitly here instead, now that the rest of the UI exists.
+        self._prefetch_country(self.connection_manager.current_country())
         self._on_connection_changed(self.connection_manager.current_connection())
 
     def _on_connection_changed(self, source) -> None:
+        """Lists the selected gateway's layers. Only the authentication
+        configuration (QGIS's own database) is prepared here; the request to
+        the service runs in the background, so the window stays usable and a
+        newer choice supersedes an older one."""
         self.layer_filter_edit.setText("")
-        self.status_label.setText(self.tr("Loading layers..."))
-        gateway = self.connection_manager.current_gateway()
-        self.choices = collect_layer_choices_for_gateway(
-            source,
-            gateway,
-            fetch=self.fetch,
-            authcfg_provisioner=self.authcfg_provisioner,
-        )
+        self.choices = []
         self._apply_layer_filter()
-        self.status_label.setText(
-            self.tr("{} layer(s) found").format(len(self.choices))
+        gateway = self.connection_manager.current_gateway()
+        connection_id = self.connection_manager.current_connection_id()
+        if source is None or gateway is None or connection_id is None:
+            self._bg.cancel("connection")
+            return
+        self.status_label.setText(self.tr("Loading layers..."))
+        errors = []
+        ok, authcfg_id = provision_authcfg(
+            source, gateway, self.authcfg_provisioner, errors
+        )
+        if not ok:
+            self._bg.cancel("connection")
+            self.status_label.setText(
+                self.tr("Could not load the layers: {}").format(errors[0])
+            )
+            return
+        api = self._api()
+
+        def done(result):
+            session, layers = result
+            self.choices = make_layer_choices(
+                source, gateway, session, layers, authcfg_id
+            )
+            self._apply_layer_filter()
+            self.status_label.setText(
+                self.tr("{} layer(s) found").format(len(self.choices))
+            )
+
+        def failed(e):
+            _log_exception(f"Could not fetch capabilities from {gateway.base_url!r}", e)
+            self.status_label.setText(
+                self.tr("Could not load the layers: {}").format(e)
+            )
+
+        self._bg.run(
+            "connection", lambda: list_session_layers(api, connection_id), done, failed
         )
 
     def _apply_layer_filter(self) -> None:

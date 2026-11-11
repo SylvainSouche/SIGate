@@ -29,8 +29,10 @@ class FeaturePage:
     format: str
     has_more: bool
     filter: str = ""
+    total: Optional[int] = None  # the server's count, when it gives one
 
     def to_dict(self) -> Dict:
+        """A JSON-ready dict of the page."""
         return asdict(self)
 
 
@@ -48,7 +50,14 @@ def query_page(
     filter: Optional[str] = None,
     start_index: int = 0,
     page_size: int = DEFAULT_PAGE_SIZE,
+    bbox: Optional[Tuple[float, float, float, float]] = None,
+    bbox_wkid: Optional[int] = None,
+    detail=None,
 ) -> FeaturePage:
+    """One page. `bbox` (xmin, ymin, xmax, ymax in `bbox_wkid`) limits an
+    ArcGIS query to an area; `detail` is the layer's ArcGisLayerDetail when
+    the caller already has it (saves a request per page)."""
+    total = None
     try:
         if connection.protocol == "wfs":
             _raw, fieldnames, rows, fmt, _url = wfs.wfs_get_features(
@@ -63,7 +72,7 @@ def query_page(
             # a full page means there may be more; WFS CSV declares no total
             more = len(rows) == page_size
         elif connection.protocol == "arcgis_rest":
-            detail = arcgis_rest.arcgis_get_layer(
+            detail = detail or arcgis_rest.arcgis_get_layer(
                 gateway.base_url, int(layer.name), fetch=fetch
             )
             fieldnames, rows, more = arcgis_rest.arcgis_query_rows(
@@ -71,11 +80,25 @@ def query_page(
                 int(layer.name),
                 detail.fields,
                 where=filter or "1=1",
+                bbox=bbox,
+                bbox_wkid=bbox_wkid,
                 offset=start_index,
                 count=page_size,
                 fetch=fetch,
             )
             fmt = "json"
+            if start_index == 0:
+                try:
+                    total = arcgis_rest.arcgis_count(
+                        gateway.base_url,
+                        int(layer.name),
+                        where=filter or "1=1",
+                        bbox=bbox,
+                        bbox_wkid=bbox_wkid,
+                        fetch=fetch,
+                    )
+                except Exception:
+                    total = None  # the count is a nicety
         else:
             raise ProtocolNotSupported(
                 f"features cannot be queried on {connection.protocol!r} connections"
@@ -91,6 +114,7 @@ def query_page(
         format=fmt,
         has_more=bool(more),
         filter=filter or "",
+        total=total,
     )
 
 
@@ -134,7 +158,10 @@ def all_rows(
     the size asked cannot truncate the result silently."""
     if connection.protocol == "wfs" and not filter:
         try:
-            total = wfs.wfs_get_hits(gateway.base_url, layer.name, fetch=fetch)
+            try:
+                total = wfs.wfs_get_hits(gateway.base_url, layer.name, fetch=fetch)
+            except Exception:
+                total = None  # a server without the hits request: walk until a page is empty
             rows, fieldnames, _fmt = wfs.wfs_fetch_all_pages(
                 gateway.base_url,
                 layer.name,
