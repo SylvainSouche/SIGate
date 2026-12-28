@@ -438,3 +438,29 @@ def test_the_guide_only_names_calls_that_exist():
         problems
     )
     assert AuthConfig  # exported for add_connection
+
+
+def test_a_source_can_name_the_projection_of_its_wms_layers(tmp_path):
+    """Polar data cannot be shown in Web Mercator, which would be picked by itself."""
+    api = SigateApi(fetch=fake_fetch)
+    for key, crs in (("plain", None), ("named", "EPSG:4326"), ("absent", "EPSG:3575")):
+        extra = {"service": "wms"}
+        if crs:
+            extra["crs"] = crs
+        api.registry.save_source(
+            SourceConfig(
+                key=key,
+                display_name=key,
+                country="Norway",
+                gateways=[
+                    GatewayConfig("wmts_wms", "https://demo.test/wms", extra=extra)
+                ],
+            )
+        )
+    chosen = {}
+    for key in ("plain", "named", "absent"):
+        session = api.connect(f"{key}:wmts_wms:0")
+        chosen[key] = session.raster_target(session.layer("slope"))[1]
+    assert chosen["named"] == "EPSG:4326"
+    # a projection the layer does not offer changes nothing
+    assert chosen["absent"] == chosen["plain"] != "EPSG:3575"

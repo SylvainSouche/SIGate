@@ -1737,6 +1737,44 @@ KARTVERKET_NO = SourceConfig(
             base_url="https://cache.kartverket.no/v1/service",
             extra={"role": "Topographic and sea charts (WMTS, 4 layers)"},
         ),
+        # Arctic themes, part of the Arctic SDI's offer (checked live 2026-12-28,
+        # after its geoportal stopped answering).
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://wms.geonorge.no/skwms1/wms.arctic_adm",
+            extra={
+                "role": "Arctic administrative areas (WMS)",
+                "service": "wms",
+                "crs": "EPSG:3575",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://wms.geonorge.no/skwms1/wms.arctic_people",
+            extra={
+                "role": "Arctic peoples (WMS)",
+                "service": "wms",
+                "crs": "EPSG:3575",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://wms.geonorge.no/skwms1/wms.arctic_physiography",
+            extra={
+                "role": "Arctic physiography (WMS)",
+                "service": "wms",
+                "crs": "EPSG:3575",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://wms.geonorge.no/skwms1/wms.arctic_ahdr",
+            extra={
+                "role": "Arctic Human Development Report areas (WMS)",
+                "service": "wms",
+                "crs": "EPSG:3575",
+            },
+        ),
     ],
 )
 
@@ -2322,6 +2360,963 @@ GENEVE_CH = SourceConfig(
 )
 
 
+# The Norwegian Polar Institute's own server (checked live 2026-12-28): Svalbard
+# and Jan Mayen. Its sea-ice frequency WFS in polar projection comes from
+# Geonorge's list (seed_geonorge.py) and is not repeated here. The folder
+# Basisdata_Intern is left out: its name says it is internal. Two raster-only
+# geology map services are left out too (no WMS, and no features to add).
+# Licence not checked.
+NPOLAR_NO = SourceConfig(
+    key="npolar_no",
+    display_name="Norsk Polarinstitutt - Svalbard and Jan Mayen (Norway)",
+    country="Norway",
+    organisation="Norsk Polarinstitutt",
+    gateways=[
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_Svalbard_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard topographic base map, UTM 33 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_Svalbard_WMTS_32633/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard topographic base map, WGS 84 UTM 33 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_Svalbard_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard topographic base map, Web Mercator (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_JanMayen_WMTS_25829/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Jan Mayen topographic base map, UTM 29 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_JanMayen_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Jan Mayen topographic base map, UTM 33 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_JanMayen_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Jan Mayen topographic base map, Web Mercator (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/FKB_Svalbard_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard detailed map (FKB), UTM 33 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/FKB_Svalbard_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard detailed map (FKB), Web Mercator (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Ortofoto_Svalbard_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard orthophoto, UTM 33 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Ortofoto_Svalbard_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard orthophoto, Web Mercator (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Ortofoto_Svalbard_Historisk_2008_2012_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard orthophoto 2008-2012, UTM 33 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Satellitt_Svalbard_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard satellite image, UTM 33 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Satellitt_Svalbard_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Svalbard satellite image, Web Mercator (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Satellitt_JanMayen_WMTS_25829/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={"role": "Jan Mayen satellite image, UTM 29 (WMTS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/services/Basisdata/NP_Basiskart_Svalbard_WMS/MapServer/WMSServer",
+            extra={"role": "Svalbard topographic base map (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/services/Basisdata/NP_Basiskart_JanMayen_WMS/MapServer/WMSServer",
+            extra={"role": "Jan Mayen topographic base map (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/services/ArcticSDI/ArcticSDI_NO_SVA/MapServer/WMSServer",
+            extra={"role": "Arctic SDI: Svalbard (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://geodata.npolar.no/arcgis/services/ArcticSDI/ArcticSDI_NO_JAN/MapServer/WMSServer",
+            extra={"role": "Arctic SDI: Jan Mayen (WMS)", "service": "wms"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://geodata.npolar.no/arcgis/services/Temadata/G_Geologi_DML/MapServer/WFSServer",
+            extra={"role": "Geology (WFS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://geodata.npolar.no/arcgis/services/Temadata/I_Isfrekvens_04_15_percent_EPSG25833/MapServer/WFSServer",
+            extra={"role": "Sea ice frequency 4 and 15 percent, UTM 33 (WFS)"},
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://geodata.npolar.no/arcgis/services/Temadata/I_Isfrekvens_04_15_percent_EPSG3575/MapServer/WFSServer",
+            extra={"role": "Sea ice frequency 4 and 15 percent, polar (WFS)"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Geologi_DML/MapServer",
+            extra={"role": "Geology"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Geologi_Kartblad/MapServer",
+            extra={"role": "Geological map sheets"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Geologi_Svalbard_S250_S750/MapServer",
+            extra={"role": "Geology 1:250 000 and 1:750 000"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Geologi_Svalbard_S250_S750_EPSG3857/MapServer",
+            extra={"role": "Geology 1:250 000 and 1:750 000, Web Mercator"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Lithostratigraphic_Lexicon_of_Svalbard/MapServer",
+            extra={"role": "Lithostratigraphic lexicon of Svalbard"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/I_Isfrekvens_04_15_percent_EPSG25833/MapServer",
+            extra={"role": "Sea ice frequency 4 and 15 percent, UTM 33"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/I_Isfrekvens_04_15_percent_EPSG3575/MapServer",
+            extra={"role": "Sea ice frequency 4 and 15 percent, polar"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/I_Isfrekvens_EPSG25833/MapServer",
+            extra={"role": "Sea ice frequency, UTM 33"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/I_Isfrekvens_EPSG3575/MapServer",
+            extra={"role": "Sea ice frequency, polar"},
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://geodata.npolar.no/arcgis/rest/services/Temadata/Transportation_Svalbard/MapServer",
+            extra={"role": "Transport on Svalbard"},
+        ),
+    ],
+)
+
+
+# The Canadian and United States parts of the Arctic SDI's map, served by their
+# own agencies (checked live 2026-12-28; the Arctic SDI geoportal and its
+# combined tile map no longer answer).
+NRCAN_CA = SourceConfig(
+    key="nrcan_ca",
+    display_name="Natural Resources Canada - Arctic SDI (Canada)",
+    country="Canada",
+    organisation="Natural Resources Canada",
+    gateways=[
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://maps.geogratis.gc.ca/wms/arcticsdi_en",
+            extra={
+                "role": "Arctic SDI: Canada (WMS)",
+                "service": "wms",
+                # QGIS cannot work out the layers' extent in the projection
+                # SIGate would pick by itself; NAD83 works.
+                "crs": "EPSG:4269",
+            },
+        ),
+    ],
+)
+
+
+USGS_US = SourceConfig(
+    key="usgs_us",
+    display_name="U.S. Geological Survey - Arctic SDI (United States)",
+    country="United States",
+    organisation="U.S. Geological Survey",
+    gateways=[
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://partnerships.nationalmap.gov/arcgis/services/ArcticSDI_US/MapServer/WMSServer",
+            extra={
+                "role": "Arctic SDI: United States (WMS, draws only when zoomed in)",
+                "service": "wms",
+            },
+        ),
+    ],
+)
+
+
+# Greenland: Asiaq (Greenland Survey) runs NunaGIS, the country's map portal, on
+# two public ArcGIS servers. These are the services the portal's own public items
+# point at (checked live 2026-12-28; three empty address and place-name
+# registers are left out). Asiaq's free geodata (town base maps, house numbers)
+# may be used for any purpose with the credit line below; the other layers come
+# from other authorities and their terms were not checked.
+ASIAQ_TERMS = "https://www.asiaq.gl/wp-content/uploads/2026/04/DK_Vilkar_for_brug_af_Asiaqs_geodata.pdf"
+ASIAQ_CREDIT = "Contains data from Asiaq, Greenland Survey"
+ASIAQ_GL = SourceConfig(
+    key="asiaq_gl",
+    display_name="Asiaq - NunaGIS (Greenland)",
+    country="Greenland",
+    organisation="Asiaq",
+    gateways=[
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/server/rest/services/Hosted/greenland_merged/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Greenland background map (WMTS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/server/rest/services/Hosted/Kystlinje_Tilelayer_Web_Mercator/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Coastline, Web Mercator (WMTS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/server/services/Kortportal/Kortportal_Baggrundskort/MapServer/WMSServer",
+            extra={
+                "role": "Map portal background map (WMS, draws only when zoomed in)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://kort.nunagis.gl/server/services/Kortportal/Kortportal_Baggrundskort/MapServer/WFSServer",
+            extra={
+                "role": "Map portal background map (WFS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://kort.nunagis.gl/server/services/Lavvandskort/Lavvandskort/MapServer/WFSServer",
+            extra={
+                "role": "Shallow-water chart (WFS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://kort.nunagis.gl/server/services/Vandforsyning/Vandforsyning/MapServer/WFSServer",
+            extra={
+                "role": "Water supply (WFS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/AabentLand/Aabent_Land_kort/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Open land map (Aabent Land) (WMTS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/refserver/services/AabentLand/Aabent_Land_kort/MapServer/WMSServer",
+            extra={
+                "role": "Open land map (Aabent Land) (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/refserver/services/Kortportal/Kortportal_AdministrativeGraenser/MapServer/WMSServer",
+            extra={
+                "role": "Administrative boundaries (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/refserver/services/Kortportal/Kortportal_BaggrundskortGraatoner/MapServer/WMSServer",
+            extra={
+                "role": "Background map, greyscale (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/refserver/services/TekniskGrundkort/TekniskGrundkort_Daempet/MapServer/WMSServer",
+            extra={
+                "role": "Town base map, muted colours (WMS, street level only)",
+                "service": "wms",
+                "terms_url": ASIAQ_TERMS,
+                "attribution": ASIAQ_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://kort.nunagis.gl/refserver/services/TekniskGrundkort/TekniskGrundkort_Daempet/MapServer/WFSServer",
+            extra={
+                "role": "Town base map, muted colours (WFS)",
+                "terms_url": ASIAQ_TERMS,
+                "attribution": ASIAQ_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://kort.nunagis.gl/refserver/services/TekniskGrundkort/TekniskGrundkort/MapServer/WMSServer",
+            extra={
+                "role": "Town base map (WMS, street level only)",
+                "service": "wms",
+                "terms_url": ASIAQ_TERMS,
+                "attribution": ASIAQ_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://kort.nunagis.gl/refserver/services/TekniskGrundkort/TekniskGrundkort/MapServer/WFSServer",
+            extra={
+                "role": "Town base map (WFS)",
+                "terms_url": ASIAQ_TERMS,
+                "attribution": ASIAQ_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Asiaq_Data/GrundkortData_Husnummer_Bnummer/MapServer",
+            extra={
+                "role": "House and building numbers",
+                "terms_url": ASIAQ_TERMS,
+                "attribution": ASIAQ_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Asiaq_Data/Kloakker/MapServer",
+            extra={
+                "role": "Sewers",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Gr%C3%B8nland_og_andre_lande/MapServer",
+            extra={
+                "role": "Greenland and other countries",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Kortportal/Byer_og_bygder/MapServer",
+            extra={
+                "role": "Towns and settlements",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Kortportal/Kortportal_BaggrundkortTopografisk/MapServer",
+            extra={
+                "role": "Topographic background map",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Kortportal/Kortportal_Baggrundskort/MapServer",
+            extra={
+                "role": "Map portal background map",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Planportal/Kommuneplaner/MapServer",
+            extra={
+                "role": "Municipal plans",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_EksplosiveStoffer/MapServer",
+            extra={
+                "role": "Planning: explosives storage",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_Erhverv/MapServer",
+            extra={
+                "role": "Planning: business and industry",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_Infrastruktur/MapServer",
+            extra={
+                "role": "Planning: infrastructure",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_Kulturarv/MapServer",
+            extra={
+                "role": "Planning: cultural heritage",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_NaturMiljoe/MapServer",
+            extra={
+                "role": "Planning: nature and environment",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/TekniskGrundkort/TekniskGrundkort/MapServer",
+            extra={
+                "role": "Town base map",
+                "terms_url": ASIAQ_TERMS,
+                "attribution": ASIAQ_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/refserver/rest/services/TekniskGrundkort/TekniskGrundkort_Daempet/MapServer",
+            extra={
+                "role": "Town base map, muted colours",
+                "terms_url": ASIAQ_TERMS,
+                "attribution": ASIAQ_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Fikspunkter/Fikspunkter/MapServer",
+            extra={
+                "role": "Survey control points",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Hosted/Lokalitetsregister_gdb/FeatureServer",
+            extra={
+                "role": "Register of localities",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Hosted/Nunat_allat_1/FeatureServer",
+            extra={
+                "role": "Nunat allat",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Lavvandskort/Lavvandskort/MapServer",
+            extra={
+                "role": "Shallow-water chart",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Nunniffiit/Cultures/FeatureServer",
+            extra={
+                "role": "Ancient cultures sites",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Nunniffiit/Heritage_Acts_Public/FeatureServer",
+            extra={
+                "role": "Protected heritage areas",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Nunniffiit/Nunniffiit_Public/FeatureServer",
+            extra={
+                "role": "Heritage sites (Nunniffiit)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Nunniffiit/UNESCO/MapServer",
+            extra={
+                "role": "UNESCO World Heritage areas",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://kort.nunagis.gl/server/rest/services/Vandforsyning/Vandforsyning/MapServer",
+            extra={
+                "role": "Water supply",
+            },
+        ),
+    ],
+)
+
+
+# The Faroe Islands: the Environment Agency's public services, the ones listed on
+# foroyakort.fo/vevtaenastur (checked live 2026-12-28). Free for any use,
+# commercial included, with the credit line below, the dataset's name and the date
+# of download or "webservice".
+FAROE_TERMS = "https://www.foroyakort.fo/um-foeroyakort/terms-and-conditions-in-english"
+FAROE_CREDIT = "Data from the Faroese Environment Agency, Umhvørvisstovan"
+UMHVORVISSTOVAN_FO = SourceConfig(
+    key="umhvorvisstovan_fo",
+    display_name="Umhvørvisstovan - Føroyakort (Faroe Islands)",
+    country="Faroe Islands",
+    organisation="Umhvørvisstovan",
+    gateways=[
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/adressur/us_adr_husanr/MapServer/WMSServer",
+            extra={
+                "role": "Addresses (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/annad/us_flogmyndir/MapServer/WMSServer",
+            extra={
+                "role": "Aerial photo index (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/fixpunkt/us_fixpunktir/MapServer/WMSServer",
+            extra={
+                "role": "Survey control points (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/fyrisitingarlig_kort/us_bygdir/MapServer/WMSServer",
+            extra={
+                "role": "Villages (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/fyrisitingarlig_kort/us_kommunur/MapServer/WMSServer",
+            extra={
+                "role": "Municipalities (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/fyrisitingarlig_kort/us_markatalsbygdir/MapServer/WMSServer",
+            extra={
+                "role": "Land-register villages (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/fyrisitingarlig_kort/us_postnr/MapServer/WMSServer",
+            extra={
+                "role": "Postcode areas (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/gron_orka/us_jardhiti/MapServer/WMSServer",
+            extra={
+                "role": "Geothermal boreholes (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/haeddarkurvar/us_haeddarkurvar_2009_2m/MapServer/WMSServer",
+            extra={
+                "role": "2 m contour lines (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/rest/services/lendiskort/us_lendiskort/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Terrain background map (WMTS)",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/lendiskort/us_lendiskort/MapServer/WMSServer",
+            extra={
+                "role": "Terrain background map (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/matriklar/us_hagar/MapServer/WMSServer",
+            extra={
+                "role": "Outfields (hagar) (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/matriklar/us_matr/MapServer/WMSServer",
+            extra={
+                "role": "Cadastral parcels (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/rest/services/myndakort/myndakort_fotm/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Orthophoto (WMTS)",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/myndakort/myndakort_fotm/MapServer/WMSServer",
+            extra={
+                "role": "Orthophoto (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/oyggjar/us_oyggjar/MapServer/WMSServer",
+            extra={
+                "role": "Islands (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/stadarnovn/us_stadarnovn/MapServer/WMSServer",
+            extra={
+                "role": "Place names (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/rest/services/topo/topo_20/MapServer/WMTS/1.0.0/WMTSCapabilities.xml",
+            extra={
+                "role": "Topographic map 2025 (WMTS)",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/topo/topo_20/MapServer/WMSServer",
+            extra={
+                "role": "Topographic map 2025 (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://gis.us.fo/arcgis/services/vegir/us_vegir/MapServer/WMSServer",
+            extra={
+                "role": "Roads (WMS)",
+                "service": "wms",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/adressur/us_adr_husanr/FeatureServer",
+            extra={
+                "role": "Addresses",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/annad/us_flogmyndir/MapServer",
+            extra={
+                "role": "Aerial photo index",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/bygningar/us_bygningar/FeatureServer",
+            extra={
+                "role": "Buildings",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/bygningar/us_bygningseindir/FeatureServer",
+            extra={
+                "role": "Building units",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/fixpunkt/us_fixpunktir/MapServer",
+            extra={
+                "role": "Survey control points",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_bygdir/MapServer",
+            extra={
+                "role": "Villages",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_kommunur/MapServer",
+            extra={
+                "role": "Municipalities",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_markatalsbygdir/MapServer",
+            extra={
+                "role": "Land-register villages",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_postnr/MapServer",
+            extra={
+                "role": "Postcode areas",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/gron_orka/us_jardhiti/FeatureServer",
+            extra={
+                "role": "Geothermal boreholes",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/haeddarkurvar/us_haeddarkurvar_2009_2m/MapServer",
+            extra={
+                "role": "2 m contour lines",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/matriklar/us_hagar/MapServer",
+            extra={
+                "role": "Outfields (hagar)",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/matriklar/us_matr/MapServer",
+            extra={
+                "role": "Cadastral parcels",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/oyggjar/us_oyggjar/MapServer",
+            extra={
+                "role": "Islands",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/stadarnovn/us_stadarnovn/MapServer",
+            extra={
+                "role": "Place names",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+        GatewayConfig(
+            gateway_type="arcgis_rest",
+            base_url="https://gis.us.fo/arcgis/rest/services/vegir/us_vegir/MapServer",
+            extra={
+                "role": "Roads",
+                "terms_url": FAROE_TERMS,
+                "attribution": FAROE_CREDIT,
+            },
+        ),
+    ],
+)
+
+
+# Finland: the National Land Survey's open INSPIRE view and download services
+# (checked live 2026-12-28; no key). The hydrography WFS is left out: QGIS cannot
+# read its feature description. Its open WMTS, vector tiles and coverage services
+# want an API key and are not listed. Terms not checked.
+NLS_FI = SourceConfig(
+    key="nls_fi",
+    display_name="National Land Survey of Finland - INSPIRE (Finland)",
+    country="Finland",
+    organisation="National Land Survey of Finland",
+    gateways=[
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire-wms.maanmittauslaitos.fi/inspire-wms/AU/ows",
+            extra={
+                "role": "INSPIRE administrative units (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire-wms.maanmittauslaitos.fi/inspire-wms/BU_MTK/ows",
+            extra={
+                "role": "INSPIRE buildings (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire-wms.maanmittauslaitos.fi/inspire-wms/CP/ows",
+            extra={
+                "role": "INSPIRE cadastral parcels (WMS)",
+                "service": "wms",
+                "crs": "EPSG:3067",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire-wms.maanmittauslaitos.fi/inspire-wms/GN/ows",
+            extra={
+                "role": "INSPIRE geographical names (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wmts_wms",
+            base_url="https://inspire-wms.maanmittauslaitos.fi/inspire-wms/HY/ows",
+            extra={
+                "role": "INSPIRE hydrography (WMS)",
+                "service": "wms",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/au/ows",
+            extra={
+                "role": "INSPIRE administrative units (WFS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/bu_mtk_point",
+            extra={
+                "role": "INSPIRE buildings, points (WFS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/bu_mtk_polygon",
+            extra={
+                "role": "INSPIRE buildings, areas (WFS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/cp/ows",
+            extra={
+                "role": "INSPIRE cadastral parcels (WFS)",
+            },
+        ),
+        GatewayConfig(
+            gateway_type="wfs",
+            base_url="https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/gn",
+            extra={
+                "role": "INSPIRE geographical names (WFS)",
+            },
+        ),
+    ],
+)
+
+
 def all_seed_sources():
     """Every bundled default source config. A function rather than a
     module-level list, so future seed data can be assembled conditionally
@@ -2379,4 +3374,10 @@ def all_seed_sources():
         STMK_AT,
         OOE_AT,
         GENEVE_CH,
+        NPOLAR_NO,
+        NRCAN_CA,
+        USGS_US,
+        ASIAQ_GL,
+        UMHVORVISSTOVAN_FO,
+        NLS_FI,
     ] + geonorge_sources()  # Norway's WFS, ArcGIS REST and Atom services, generated

@@ -447,7 +447,7 @@ The WMTS tile matrix sets of the service as {id: info with crs, levels, finest_r
 
 #### method `Session.raster_target(layer: LayerEntry, crs_validator: Callable[[str], bool]=lambda crs: True) -> tuple`
 
-The (tile matrix set id, CRS) a raster layer will actually be used with. A WMTS layer uses its default tile matrix set's CRS when `crs_validator` accepts it, else EPSG:3857 (a server can declare a CRS no software can read); a WMS layer uses the best of its own declared CRSes (the id is None).
+The (tile matrix set id, CRS) a raster layer will actually be used with. A WMTS layer uses its default tile matrix set's CRS when `crs_validator` accepts it, else EPSG:3857 (a server can declare a CRS no software can read); a WMS layer uses the CRS its source names (gateway extra `crs`, for data a default would not show: polar maps) when the layer offers it, else the best of its own declared CRSes (the id is None).
 
 ### class `SessionInfo`
 

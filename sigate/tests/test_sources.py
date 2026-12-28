@@ -110,10 +110,10 @@ def test_seed_basemap_at_has_wmts_only_no_wfs():
     assert BASEMAP_AT.gateway("wfs") is None
 
 
-def test_all_seed_sources_includes_all_fifty_two_seeded_sources():
+def test_all_seed_sources_includes_all_hand_written_sources():
     sources = all_seed_sources()
     keys = {s.key for s in sources}
-    # the fifty-two written by hand in seed.py; the Norwegian ones generated from
+    # those written by hand in seed.py; the Norwegian ones generated from
     # Geonorge's catalogue (seed_geonorge.py) come on top and have their own tests
     keys -= {s.key for s in geonorge_sources()}
     assert keys == {
@@ -169,6 +169,12 @@ def test_all_seed_sources_includes_all_fifty_two_seeded_sources():
         "stmk_at",
         "ooe_at",
         "geneve_ch",
+        "npolar_no",
+        "nrcan_ca",
+        "usgs_us",
+        "asiaq_gl",
+        "umhvorvisstovan_fo",
+        "nls_fi",
     }
 
 
@@ -393,3 +399,71 @@ def test_iceland_has_all_three_services_of_its_geoserver():
     assert ("wfs", "https://gis.lmi.is/geoserver/ows") in kinds
     assert ("wmts_wms", "https://gis.lmi.is/geoserver/ows") in kinds
     assert ("wmts_wms", "https://gis.lmi.is/geoserver/gwc/service/wmts") in kinds
+
+
+def test_the_arctic_sources_are_there_without_the_internal_or_repeated_services():
+    from sigate.sources.seed import NPOLAR_NO, NRCAN_CA, USGS_US
+
+    urls = [g.base_url for g in NPOLAR_NO.gateways]
+    assert len(urls) == len({(g.gateway_type, g.base_url) for g in NPOLAR_NO.gateways})
+    assert not any("Basisdata_Intern" in u for u in urls)
+    assert sum("WMTSCapabilities.xml" in u for u in urls) == 14
+    # this one already comes from Geonorge's list
+    assert not any(
+        g.gateway_type == "wfs" and "I_Isfrekvens_EPSG3575" in g.base_url
+        for g in NPOLAR_NO.gateways
+    )
+    assert NRCAN_CA.country == "Canada" and USGS_US.country == "United States"
+    assert NRCAN_CA.gateways[0].extra["crs"] == "EPSG:4269"
+
+
+def test_greenland_is_listed_with_asiaqs_credit_line_on_its_own_data():
+    from sigate.sources.countries import canonical_country
+    from sigate.sources.seed import ASIAQ_CREDIT, ASIAQ_GL
+
+    assert (
+        ASIAQ_GL.country
+        == canonical_country("Grønland")
+        == canonical_country("GL")
+        == "Greenland"
+    )
+    keys = [(g.gateway_type, g.base_url) for g in ASIAQ_GL.gateways]
+    assert len(keys) == len(set(keys)) and {k for k, _ in keys} == {
+        "wmts_wms",
+        "wfs",
+        "arcgis_rest",
+    }
+    for gateway in ASIAQ_GL.gateways:
+        assert gateway.base_url.startswith("https://kort.nunagis.gl/")
+        if "TekniskGrundkort" in gateway.base_url:
+            assert (
+                gateway.extra["attribution"] == ASIAQ_CREDIT
+                and gateway.extra["terms_url"]
+            )
+
+
+def test_the_faroes_and_finland_are_listed():
+    from sigate.sources.countries import canonical_country
+    from sigate.sources.seed import FAROE_CREDIT, NLS_FI, UMHVORVISSTOVAN_FO
+
+    faroes = UMHVORVISSTOVAN_FO
+    assert (
+        faroes.country
+        == canonical_country("Føroyar")
+        == canonical_country("FO")
+        == "Faroe Islands"
+    )
+    assert all(
+        g.extra["attribution"] == FAROE_CREDIT and g.extra["terms_url"]
+        for g in faroes.gateways
+    )
+    keys = [(g.gateway_type, g.base_url) for g in faroes.gateways]
+    assert len(keys) == len(set(keys))
+    assert NLS_FI.country == "Finland"
+    # the cadastral map needs Finland's own projection; the hydrography WFS stays out
+    cadastral = [g for g in NLS_FI.gateways if "/CP/ows" in g.base_url]
+    assert cadastral[0].extra["crs"] == "EPSG:3067"
+    assert not any(
+        g.gateway_type == "wfs" and g.base_url.endswith("/hy") for g in NLS_FI.gateways
+    )
+    assert not any("avoin-karttakuva" in g.base_url for g in NLS_FI.gateways)

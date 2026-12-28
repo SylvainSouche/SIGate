@@ -549,6 +549,165 @@ Uri's whole geoportal: 614 WMS layers and 467 WFS types, including the Lawinenka
 - Canton geoportal (WMS, 614 layers): `https://geo.ur.ch/wms`
 
 
+## Arctic (0.1.7)
+
+Added after the Arctic SDI geoportal stopped answering (December 2026): its combined topographic tile map (`basemap.arctic-sdi.org`) and metadata catalogue no longer answer, but several countries serve their own part. Iceland's is the `ArcticSDI_IS` layer of `lmi_is`. Greenland (0.1.8), the Faroe Islands and Finland (0.1.9) are listed below. Nothing was added for **Sweden**: every Lantmäteriet service tried on 2026-12-28 asked for a login (HTTP 401) or was gone (404). Nothing for **Russia**: the Rosreestr sites reset the connection. Every connection below was opened in QGIS 3.44 on 2026-12-28; licences were not checked.
+
+### Norway — Norsk Polarinstitutt (`npolar_no`)
+
+Svalbard and Jan Mayen, from `geodata.npolar.no`. The folder `Basisdata_Intern` and two raster-only geology services (no WMS, no features) are left out; the polar sea-ice frequency WFS is in the Geonorge list.
+
+- Svalbard topographic base map, UTM 33 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_Svalbard_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard topographic base map, WGS 84 UTM 33 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_Svalbard_WMTS_32633/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard topographic base map, Web Mercator (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_Svalbard_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Jan Mayen topographic base map, UTM 29 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_JanMayen_WMTS_25829/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Jan Mayen topographic base map, UTM 33 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_JanMayen_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Jan Mayen topographic base map, Web Mercator (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Basiskart_JanMayen_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard detailed map (FKB), UTM 33 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/FKB_Svalbard_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard detailed map (FKB), Web Mercator (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/FKB_Svalbard_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard orthophoto, UTM 33 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Ortofoto_Svalbard_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard orthophoto, Web Mercator (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Ortofoto_Svalbard_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard orthophoto 2008-2012, UTM 33 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Ortofoto_Svalbard_Historisk_2008_2012_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard satellite image, UTM 33 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Satellitt_Svalbard_WMTS_25833/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard satellite image, Web Mercator (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Satellitt_Svalbard_WMTS_3857/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Jan Mayen satellite image, UTM 29 (WMTS) (wmts_wms): `https://geodata.npolar.no/arcgis/rest/services/Basisdata/NP_Satellitt_JanMayen_WMTS_25829/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Svalbard topographic base map (WMS) (wmts_wms): `https://geodata.npolar.no/arcgis/services/Basisdata/NP_Basiskart_Svalbard_WMS/MapServer/WMSServer`
+- Jan Mayen topographic base map (WMS) (wmts_wms): `https://geodata.npolar.no/arcgis/services/Basisdata/NP_Basiskart_JanMayen_WMS/MapServer/WMSServer`
+- Arctic SDI: Svalbard (WMS) (wmts_wms): `https://geodata.npolar.no/arcgis/services/ArcticSDI/ArcticSDI_NO_SVA/MapServer/WMSServer`
+- Arctic SDI: Jan Mayen (WMS) (wmts_wms): `https://geodata.npolar.no/arcgis/services/ArcticSDI/ArcticSDI_NO_JAN/MapServer/WMSServer`
+- Geology (WFS) (wfs): `https://geodata.npolar.no/arcgis/services/Temadata/G_Geologi_DML/MapServer/WFSServer`
+- Sea ice frequency 4 and 15 percent, UTM 33 (WFS) (wfs): `https://geodata.npolar.no/arcgis/services/Temadata/I_Isfrekvens_04_15_percent_EPSG25833/MapServer/WFSServer`
+- Sea ice frequency 4 and 15 percent, polar (WFS) (wfs): `https://geodata.npolar.no/arcgis/services/Temadata/I_Isfrekvens_04_15_percent_EPSG3575/MapServer/WFSServer`
+- Geology (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Geologi_DML/MapServer`
+- Geological map sheets (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Geologi_Kartblad/MapServer`
+- Geology 1:250 000 and 1:750 000 (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Geologi_Svalbard_S250_S750/MapServer`
+- Geology 1:250 000 and 1:750 000, Web Mercator (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Geologi_Svalbard_S250_S750_EPSG3857/MapServer`
+- Lithostratigraphic lexicon of Svalbard (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/G_Lithostratigraphic_Lexicon_of_Svalbard/MapServer`
+- Sea ice frequency 4 and 15 percent, UTM 33 (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/I_Isfrekvens_04_15_percent_EPSG25833/MapServer`
+- Sea ice frequency 4 and 15 percent, polar (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/I_Isfrekvens_04_15_percent_EPSG3575/MapServer`
+- Sea ice frequency, UTM 33 (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/I_Isfrekvens_EPSG25833/MapServer`
+- Sea ice frequency, polar (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/I_Isfrekvens_EPSG3575/MapServer`
+- Transport on Svalbard (arcgis_rest): `https://geodata.npolar.no/arcgis/rest/services/Temadata/Transportation_Svalbard/MapServer`
+
+### Norway — Kartverket Arctic themes (`kartverket_no`)
+
+Shown in EPSG:3575: Web Mercator cannot show them.
+
+- Arctic administrative areas (WMS) (wmts_wms): `https://wms.geonorge.no/skwms1/wms.arctic_adm`
+- Arctic peoples (WMS) (wmts_wms): `https://wms.geonorge.no/skwms1/wms.arctic_people`
+- Arctic physiography (WMS) (wmts_wms): `https://wms.geonorge.no/skwms1/wms.arctic_physiography`
+- Arctic Human Development Report areas (WMS) (wmts_wms): `https://wms.geonorge.no/skwms1/wms.arctic_ahdr`
+
+### Canada — Natural Resources Canada (`nrcan_ca`)
+
+Shown in NAD83 (EPSG:4269), the projection in which QGIS can work out the layers' extent.
+
+- Arctic SDI: Canada (WMS) (wmts_wms): `https://maps.geogratis.gc.ca/wms/arcticsdi_en`
+
+### United States — U.S. Geological Survey (`usgs_us`)
+
+Its layers have scale limits: nothing is drawn until the map is zoomed in (about 1:470,000; hillshade from 1:4.7 million).
+
+- Arctic SDI: United States (WMS, draws only when zoomed in) (wmts_wms): `https://partnerships.nationalmap.gov/arcgis/services/ArcticSDI_US/MapServer/WMSServer`
+
+### Greenland — Asiaq, NunaGIS (`asiaq_gl`, 0.1.8)
+
+Asiaq, Greenland Survey, runs NunaGIS on two public ArcGIS servers (`kort.nunagis.gl`). Listed: the services the portal's own public items point at, each opened in QGIS 3.44 on 2026-12-28; three empty address and place-name registers are left out. Asiaq's free geodata (town base maps, house numbers) may be used for any purpose, commercial included, if credited **"Contains data from Asiaq, Greenland Survey"** with the dataset name ([terms](https://www.asiaq.gl/wp-content/uploads/2026/04/DK_Vilkar_for_brug_af_Asiaqs_geodata.pdf)); the other layers (planning, heritage...) come from other authorities and their terms were not checked. Terrain models and orthophotos of towns are downloads at `kortforsyning.asiaq.gl`, not added.
+
+- Greenland background map (WMTS) (wmts_wms): `https://kort.nunagis.gl/server/rest/services/Hosted/greenland_merged/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Coastline, Web Mercator (WMTS) (wmts_wms): `https://kort.nunagis.gl/server/rest/services/Hosted/Kystlinje_Tilelayer_Web_Mercator/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Map portal background map (WMS, draws only when zoomed in) (wmts_wms): `https://kort.nunagis.gl/server/services/Kortportal/Kortportal_Baggrundskort/MapServer/WMSServer`
+- Map portal background map (WFS) (wfs): `https://kort.nunagis.gl/server/services/Kortportal/Kortportal_Baggrundskort/MapServer/WFSServer`
+- Shallow-water chart (WFS) (wfs): `https://kort.nunagis.gl/server/services/Lavvandskort/Lavvandskort/MapServer/WFSServer`
+- Water supply (WFS) (wfs): `https://kort.nunagis.gl/server/services/Vandforsyning/Vandforsyning/MapServer/WFSServer`
+- Open land map (Aabent Land) (WMTS) (wmts_wms): `https://kort.nunagis.gl/refserver/rest/services/AabentLand/Aabent_Land_kort/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Open land map (Aabent Land) (WMS) (wmts_wms): `https://kort.nunagis.gl/refserver/services/AabentLand/Aabent_Land_kort/MapServer/WMSServer`
+- Administrative boundaries (WMS) (wmts_wms): `https://kort.nunagis.gl/refserver/services/Kortportal/Kortportal_AdministrativeGraenser/MapServer/WMSServer`
+- Background map, greyscale (WMS) (wmts_wms): `https://kort.nunagis.gl/refserver/services/Kortportal/Kortportal_BaggrundskortGraatoner/MapServer/WMSServer`
+- Town base map, muted colours (WMS, street level only) (wmts_wms): `https://kort.nunagis.gl/refserver/services/TekniskGrundkort/TekniskGrundkort_Daempet/MapServer/WMSServer`
+- Town base map, muted colours (WFS) (wfs): `https://kort.nunagis.gl/refserver/services/TekniskGrundkort/TekniskGrundkort_Daempet/MapServer/WFSServer`
+- Town base map (WMS, street level only) (wmts_wms): `https://kort.nunagis.gl/refserver/services/TekniskGrundkort/TekniskGrundkort/MapServer/WMSServer`
+- Town base map (WFS) (wfs): `https://kort.nunagis.gl/refserver/services/TekniskGrundkort/TekniskGrundkort/MapServer/WFSServer`
+- House and building numbers (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Asiaq_Data/GrundkortData_Husnummer_Bnummer/MapServer`
+- Sewers (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Asiaq_Data/Kloakker/MapServer`
+- Greenland and other countries (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Gr%C3%B8nland_og_andre_lande/MapServer`
+- Towns and settlements (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Kortportal/Byer_og_bygder/MapServer`
+- Topographic background map (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Kortportal/Kortportal_BaggrundkortTopografisk/MapServer`
+- Map portal background map (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Kortportal/Kortportal_Baggrundskort/MapServer`
+- Municipal plans (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Planportal/Kommuneplaner/MapServer`
+- Planning: explosives storage (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_EksplosiveStoffer/MapServer`
+- Planning: business and industry (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_Erhverv/MapServer`
+- Planning: infrastructure (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_Infrastruktur/MapServer`
+- Planning: cultural heritage (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_Kulturarv/MapServer`
+- Planning: nature and environment (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/Planportal/Planportal_NaturMiljoe/MapServer`
+- Town base map (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/TekniskGrundkort/TekniskGrundkort/MapServer`
+- Town base map, muted colours (arcgis_rest): `https://kort.nunagis.gl/refserver/rest/services/TekniskGrundkort/TekniskGrundkort_Daempet/MapServer`
+- Survey control points (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Fikspunkter/Fikspunkter/MapServer`
+- Register of localities (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Hosted/Lokalitetsregister_gdb/FeatureServer`
+- Nunat allat (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Hosted/Nunat_allat_1/FeatureServer`
+- Shallow-water chart (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Lavvandskort/Lavvandskort/MapServer`
+- Ancient cultures sites (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Nunniffiit/Cultures/FeatureServer`
+- Protected heritage areas (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Nunniffiit/Heritage_Acts_Public/FeatureServer`
+- Heritage sites (Nunniffiit) (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Nunniffiit/Nunniffiit_Public/FeatureServer`
+- UNESCO World Heritage areas (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Nunniffiit/UNESCO/MapServer`
+- Water supply (arcgis_rest): `https://kort.nunagis.gl/server/rest/services/Vandforsyning/Vandforsyning/MapServer`
+
+### Faroe Islands — Umhvørvisstovan (`umhvorvisstovan_fo`, 0.1.9)
+
+The services listed on [foroyakort.fo/vevtaenastur](https://www.foroyakort.fo/vevtaenastur), on `gis.us.fo`. Free for any use, commercial included, if credited **"Data from the Faroese Environment Agency, Umhvørvisstovan"** with the dataset names and the download date or "webservice" ([terms](https://www.foroyakort.fo/um-foeroyakort/terms-and-conditions-in-english)).
+
+- Addresses (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/adressur/us_adr_husanr/MapServer/WMSServer`
+- Aerial photo index (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/annad/us_flogmyndir/MapServer/WMSServer`
+- Survey control points (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/fixpunkt/us_fixpunktir/MapServer/WMSServer`
+- Villages (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/fyrisitingarlig_kort/us_bygdir/MapServer/WMSServer`
+- Municipalities (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/fyrisitingarlig_kort/us_kommunur/MapServer/WMSServer`
+- Land-register villages (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/fyrisitingarlig_kort/us_markatalsbygdir/MapServer/WMSServer`
+- Postcode areas (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/fyrisitingarlig_kort/us_postnr/MapServer/WMSServer`
+- Geothermal boreholes (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/gron_orka/us_jardhiti/MapServer/WMSServer`
+- 2 m contour lines (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/haeddarkurvar/us_haeddarkurvar_2009_2m/MapServer/WMSServer`
+- Terrain background map (WMTS) (wmts_wms): `https://gis.us.fo/arcgis/rest/services/lendiskort/us_lendiskort/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Terrain background map (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/lendiskort/us_lendiskort/MapServer/WMSServer`
+- Outfields (hagar) (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/matriklar/us_hagar/MapServer/WMSServer`
+- Cadastral parcels (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/matriklar/us_matr/MapServer/WMSServer`
+- Orthophoto (WMTS) (wmts_wms): `https://gis.us.fo/arcgis/rest/services/myndakort/myndakort_fotm/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Orthophoto (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/myndakort/myndakort_fotm/MapServer/WMSServer`
+- Islands (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/oyggjar/us_oyggjar/MapServer/WMSServer`
+- Place names (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/stadarnovn/us_stadarnovn/MapServer/WMSServer`
+- Topographic map 2025 (WMTS) (wmts_wms): `https://gis.us.fo/arcgis/rest/services/topo/topo_20/MapServer/WMTS/1.0.0/WMTSCapabilities.xml`
+- Topographic map 2025 (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/topo/topo_20/MapServer/WMSServer`
+- Roads (WMS) (wmts_wms): `https://gis.us.fo/arcgis/services/vegir/us_vegir/MapServer/WMSServer`
+- Addresses (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/adressur/us_adr_husanr/FeatureServer`
+- Aerial photo index (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/annad/us_flogmyndir/MapServer`
+- Buildings (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/bygningar/us_bygningar/FeatureServer`
+- Building units (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/bygningar/us_bygningseindir/FeatureServer`
+- Survey control points (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/fixpunkt/us_fixpunktir/MapServer`
+- Villages (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_bygdir/MapServer`
+- Municipalities (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_kommunur/MapServer`
+- Land-register villages (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_markatalsbygdir/MapServer`
+- Postcode areas (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/fyrisitingarlig_kort/us_postnr/MapServer`
+- Geothermal boreholes (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/gron_orka/us_jardhiti/FeatureServer`
+- 2 m contour lines (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/haeddarkurvar/us_haeddarkurvar_2009_2m/MapServer`
+- Outfields (hagar) (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/matriklar/us_hagar/MapServer`
+- Cadastral parcels (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/matriklar/us_matr/MapServer`
+- Islands (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/oyggjar/us_oyggjar/MapServer`
+- Place names (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/stadarnovn/us_stadarnovn/MapServer`
+- Roads (arcgis_rest): `https://gis.us.fo/arcgis/rest/services/vegir/us_vegir/MapServer`
+
+### Finland — National Land Survey (`nls_fi`, 0.1.9)
+
+The open INSPIRE services. The hydrography WFS is left out (QGIS cannot read its feature description); the open WMTS, vector-tile and coverage interfaces need an API key and are not listed. The cadastral WMS is shown in EPSG:3067. Terms not checked.
+
+- INSPIRE administrative units (WMS) (wmts_wms): `https://inspire-wms.maanmittauslaitos.fi/inspire-wms/AU/ows`
+- INSPIRE buildings (WMS) (wmts_wms): `https://inspire-wms.maanmittauslaitos.fi/inspire-wms/BU_MTK/ows`
+- INSPIRE cadastral parcels (WMS) (wmts_wms): `https://inspire-wms.maanmittauslaitos.fi/inspire-wms/CP/ows`
+- INSPIRE geographical names (WMS) (wmts_wms): `https://inspire-wms.maanmittauslaitos.fi/inspire-wms/GN/ows`
+- INSPIRE hydrography (WMS) (wmts_wms): `https://inspire-wms.maanmittauslaitos.fi/inspire-wms/HY/ows`
+- INSPIRE administrative units (WFS) (wfs): `https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/au/ows`
+- INSPIRE buildings, points (WFS) (wfs): `https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/bu_mtk_point`
+- INSPIRE buildings, areas (WFS) (wfs): `https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/bu_mtk_polygon`
+- INSPIRE cadastral parcels (WFS) (wfs): `https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/cp/ows`
+- INSPIRE geographical names (WFS) (wfs): `https://inspire-wfs.maanmittauslaitos.fi/inspire-wfs/gn`
+
 ## Norway — services listed by Geonorge (generated, 0.1.6)
 
 Geonorge's catalogue lists the services each Norwegian organisation publishes. SIGate seeds its **WFS services, ArcGIS REST services and Atom feeds**: one source per organisation (`gn_<organisation>_no`), each service a connection in the WFS, ArcGIS REST or Bulk Download tab. The list and its addresses are in [sources_norway_geonorge.md](sources_norway_geonorge.md), generated by `catalog/geonorge_seed.py` from the catalogue (run it again to refresh); the same file shows what the last crawl found for each address and which catalogue entries were not added (generic web APIs, records without an address).
