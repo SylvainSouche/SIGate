@@ -261,6 +261,9 @@ jobs:
             $(ls shards/shard-*/shard-*.sqlite 2>/dev/null | sort -V)
           python catalog/crawl.py progress --db out/services.sqlite --out-dir out \
             --refresh-days "$REFRESH_DAYS"
+          # the same data in the catalogue form (entity, source, service, layer,
+          # full-text search): the one to search, built without any request
+          python catalog/crawl.py catalog --db out/services.sqlite --out out/sigate_catalog.sqlite
           {
             echo "## Result"
             echo
@@ -277,6 +280,13 @@ jobs:
             echo
             head -n 6 out/PROGRESS.md
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the catalogue database
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigate-catalog
+          path: out/sigate_catalog.sqlite
+          retention-days: 90
 
       - name: Save the state for the next run
         uses: actions/upload-artifact@v4

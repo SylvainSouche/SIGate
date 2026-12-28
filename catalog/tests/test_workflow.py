@@ -88,6 +88,17 @@ def test_the_state_is_kept_between_runs_and_kept_alive_when_there_is_nothing_to_
     assert "Nothing to do - keep the state alive" in TEXT
 
 
+def test_the_run_also_makes_the_searchable_catalogue_database():
+    merge = job("merge")
+    assert (
+        "crawl.py catalog --db out/services.sqlite --out out/sigate_catalog.sqlite"
+        in merge
+    )
+    assert "name: sigate-catalog" in merge
+    # the restart state stays the flat database, not the derived one
+    assert "out/services.sqlite\n            out/progress.json" in merge
+
+
 def test_pipes_cannot_hide_a_failure():
     for step in (
         "run: |\n          set -o pipefail # a failing plan",

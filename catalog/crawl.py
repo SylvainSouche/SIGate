@@ -9,6 +9,7 @@ anywhere:
     python3 catalog/crawl.py run      --plan work/plan.json --shard 0 --db work/shard-0.sqlite --deadline-minutes 300
     python3 catalog/crawl.py merge    --prev state/services.sqlite --out state/services.sqlite work/shard-*.sqlite
     python3 catalog/crawl.py progress --db state/services.sqlite --out-dir state
+    python3 catalog/crawl.py catalog  --db state/services.sqlite --out state/sigate_catalog.sqlite
 
 The scraping itself is catalog_lib.parse_service (the parsers behind
 build_catalog.py); this file adds what a long unattended run needs.
@@ -61,6 +62,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
+from build_catalog import SCHEMA as CATALOG_SCHEMA  # noqa: E402
 from build_catalog import protocol_of  # noqa: E402
 from catalog_lib import LAYER_COLUMNS, Fetcher, layer_row, parse_service  # noqa: E402
 
@@ -660,6 +662,113 @@ def merge(prev, shard_dbs, out, best=False):
     return counts
 
 
+# ------------------------------------------------------------ catalogue form
+
+MAX_LINKS_PER_SERVICE = 50  # metadata links kept per service, as build_catalog does
+
+
+def to_catalog_db(src, out, log=print):
+    """Writes the richer catalogue database (the schema of build_catalog.py:
+    entity, source, service, layer, discovered, document, run, the full-text
+    tables and the layer_doc view) from a crawl database, without any request.
+
+    The crawl database is the working state: two flat tables, easy to merge and
+    restart. This is the form to search and to build on: organisations as
+    entities, sources, integer ids, every layer's name, title, abstract and
+    keywords in a full-text index, and the layers' metadata links as documents.
+    What only build_catalog.py does is not here: probing sibling services,
+    listing ArcGIS directories, CSW probes and cataloguing PDFs (`discovered`
+    and the PDF `document` rows stay empty). Returns (entities, services,
+    layers)."""
+    out = Path(out)
+    tmp = out.with_name(out.name + ".building")
+    if tmp.exists():
+        tmp.unlink()
+    source = sqlite3.connect(src)
+    con = sqlite3.connect(tmp)
+    con.executescript(CATALOG_SCHEMA)
+    rows = source.execute(
+        f"SELECT {','.join(SERVICE_COLUMNS)} FROM service ORDER BY country, organisation, source_key, rowid"
+    ).fetchall()
+    services = [dict(zip(SERVICE_COLUMNS, r)) for r in rows]
+
+    entity_ids, websites = {}, {}
+    for s in services:
+        key = (s["organisation"], s["country"])
+        site = s["provider_site"] or json.loads(s["extra"] or "{}").get("website", "")
+        if site:
+            websites.setdefault(key, site)
+    for s in services:
+        key = (s["organisation"], s["country"])
+        if key not in entity_ids:
+            entity_ids[key] = con.execute(
+                "INSERT INTO entity(organisation,country,website) VALUES (?,?,?)",
+                (key[0], key[1], websites.get(key, "")),
+            ).lastrowid
+    for s in services:
+        con.execute(
+            "INSERT OR IGNORE INTO source VALUES (?,?,?)",
+            (
+                s["source_key"],
+                s["display_name"],
+                entity_ids[(s["organisation"], s["country"])],
+            ),
+        )
+    n_layers = 0
+    for s in services:
+        eid = entity_ids[(s["organisation"], s["country"])]
+        sid = con.execute(
+            "INSERT INTO service(source_key,entity_id,role,protocol,url,capabilities_url,version,software,origin,"
+            "status,error,checked_at,title,abstract,keywords,fees,access_constraints,provider_name,provider_site,"
+            "contact_name,contact_email,layer_count,extra) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                s["source_key"], eid, s["role"], s["protocol"], s["url"], s["capabilities_url"],
+                s["version"], s["software"], "seed", s["status"], s["error"], s["checked_at"],
+                s["title"], s["abstract"], s["keywords"], s["fees"], s["access_constraints"],
+                s["provider_name"], s["provider_site"], s["contact_name"], s["contact_email"],
+                s["layer_count"], s["extra"],
+            ),
+        ).lastrowid  # fmt: skip
+        layer_cols = LAYER_COLUMNS.split(",")[1:]
+        layers = source.execute(
+            f"SELECT {','.join(layer_cols)} FROM layer WHERE service_id=? ORDER BY id",
+            (s["id"],),
+        ).fetchall()
+        con.executemany(
+            f"INSERT INTO layer({LAYER_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [(sid,) + tuple(r) for r in layers],
+        )
+        n_layers += len(layers)
+        links = sorted(
+            {
+                r[layer_cols.index("metadata_url")]
+                for r in layers
+                if r[layer_cols.index("metadata_url")]
+            }
+        )
+        for link in links[:MAX_LINKS_PER_SERVICE]:
+            con.execute(
+                "INSERT INTO document(service_id,entity_id,kind,path_or_url,title,note) VALUES (?,?,?,?,?,?)",
+                (sid, eid, "link", link, "", "layer metadata link, not downloaded"),
+            )
+    con.execute("INSERT INTO layer_fts(layer_fts) VALUES('rebuild')")
+    con.execute("INSERT INTO document_fts(document_fts) VALUES('rebuild')")
+    stamp = now_utc()
+    con.execute(
+        "INSERT INTO run VALUES (?,?,?,?)",
+        (stamp, stamp, len({s["source_key"] for s in services}), f"derived from the crawl database {Path(src).name}; no sibling probing, ArcGIS directories, CSW probes or PDFs"),
+    )  # fmt: skip
+    con.commit()
+    con.execute("VACUUM")
+    con.close()
+    source.close()
+    os.replace(tmp, out)
+    log(
+        f"{out}: {len(entity_ids)} entities, {len(services)} services, {n_layers} layers"
+    )
+    return len(entity_ids), len(services), n_layers
+
+
 # ------------------------------------------------------------------ progress
 
 
@@ -806,6 +915,13 @@ def main(argv=None):
     m.add_argument("--out", required=True)
     m.add_argument("shards", nargs="*", help="shard databases, merged in this order")
 
+    c = sub.add_parser(
+        "catalog",
+        help="write the richer catalogue database (entity, source, service, layer, full-text search) from a crawl database",
+    )
+    c.add_argument("--db", required=True, help="the crawl database (services.sqlite)")
+    c.add_argument("--out", required=True, help="the catalogue database to write")
+
     g = sub.add_parser("progress", help="write progress.json and PROGRESS.md")
     g.add_argument("--db", required=True)
     g.add_argument("--out-dir", required=True)
@@ -883,6 +999,10 @@ def main(argv=None):
     if args.cmd == "merge":
         services, layers = merge(args.prev, args.shards, args.out, args.best)
         print(f"{args.out}: {services} services, {layers} layers")
+        return 0
+
+    if args.cmd == "catalog":
+        to_catalog_db(args.db, args.out)
         return 0
 
     if args.cmd == "progress":

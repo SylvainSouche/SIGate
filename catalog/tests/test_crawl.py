@@ -782,3 +782,168 @@ def test_a_second_refusal_after_the_cool_down_is_still_not_an_attempt(tmp_path):
         .fetchone()
     )
     assert row == ("error", 0)  # the next run asks again
+
+
+# ------------------------------------------------- the catalogue-form database
+
+
+def crawl_db_with(tmp_path, specs):
+    """A crawl database with services given as (id, organisation, country, status, layers)."""
+    path = tmp_path / "crawl.sqlite"
+    con = crawl.open_db(path)
+    for service_id, organisation, country, status, layer_count in specs:
+        it = dict(
+            item(service_id, country),
+            organisation=organisation,
+            skip="file catalog" if status == "skipped" else "",
+        )
+        result = None if status == "skipped" else fake_result(layer_count, status)
+        row = crawl.service_row(it, result, 1, 0.1, "2026-11-12T08:00:00Z")
+        crawl.store_service(con, row, (result or {}).get("layers") or [])
+    con.close()
+    return path
+
+
+def objects(path):
+    con = sqlite3.connect(path)
+    found = {
+        (r[0], r[1])
+        for r in con.execute(
+            "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '%\\_fts\\_%' ESCAPE '\\'"
+        )
+    }
+    con.close()
+    return found
+
+
+def test_the_catalogue_database_has_exactly_the_schema_of_build_catalog(tmp_path):
+    import build_catalog
+
+    blank = tmp_path / "blank.sqlite"
+    sqlite3.connect(blank).executescript(build_catalog.SCHEMA)
+    out = tmp_path / "catalog.sqlite"
+    crawl.to_catalog_db(
+        crawl_db_with(tmp_path, [("a:wms:0", "Agency", "France", "ok", 2)]),
+        out,
+        log=lambda *a: None,
+    )
+    assert objects(out) == objects(
+        blank
+    )  # entity, source, service, layer, discovered, document, run, fts, layer_doc...
+
+
+def test_services_are_grouped_by_organisation_into_entities_and_sources(tmp_path):
+    src = crawl_db_with(
+        tmp_path,
+        [
+            ("a:wms:0", "Kartverket", "Norway", "ok", 3),
+            ("a:wfs:0", "Kartverket", "Norway", "ok", 5),
+            ("b:wfs:0", "Kartverket", "Norway", "error", 0),
+            ("c:wms:0", "IGN", "France", "ok", 2),
+            ("d:stac:0", "IGN", "France", "skipped", 0),
+        ],
+    )
+    out = tmp_path / "catalog.sqlite"
+    # layers: the three working services have 3 + 5 + 2; the failed and skipped ones none
+    assert crawl.to_catalog_db(src, out, log=lambda *a: None) == (2, 5, 10)
+    con = sqlite3.connect(out)
+    assert con.execute(
+        "SELECT organisation, country FROM entity ORDER BY id"
+    ).fetchall() == [("IGN", "France"), ("Kartverket", "Norway")]
+    assert con.execute(
+        "SELECT s.protocol, s.status, COUNT(*) FROM service s JOIN entity e ON e.id=s.entity_id "
+        "WHERE e.organisation='Kartverket' GROUP BY 1,2 ORDER BY 1,2"
+    ).fetchall() == [
+        ("WMS", "error", 1),
+        ("WMS", "ok", 2),
+    ]  # the fake services all say WMS
+    # one source per source key: a, b, c and d (the two "a" services share one)
+    assert con.execute("SELECT COUNT(*) FROM source").fetchone()[0] == 4
+    assert (
+        con.execute("SELECT COUNT(*) FROM service WHERE origin='seed'").fetchone()[0]
+        == 5
+    )
+    # integer ids, and every layer points at an existing service
+    assert (
+        con.execute(
+            "SELECT COUNT(*) FROM layer WHERE service_id NOT IN (SELECT id FROM service)"
+        ).fetchone()[0]
+        == 0
+    )
+    assert con.execute(
+        "SELECT status, error FROM service WHERE source_key='d'"
+    ).fetchone() == ("skipped", "file catalog")
+
+
+def test_layer_text_is_searchable_and_the_view_shows_working_services_only(tmp_path):
+    src = crawl_db_with(
+        tmp_path,
+        [
+            ("a:wms:0", "Agency", "Italy", "ok", 3),
+            ("b:wms:0", "Agency", "Italy", "error", 0),
+        ],
+    )
+    out = tmp_path / "catalog.sqlite"
+    crawl.to_catalog_db(src, out, log=lambda *a: None)
+    con = sqlite3.connect(out)
+    hits = con.execute(
+        "SELECT l.name, e.organisation FROM layer_fts f JOIN layer l ON l.id=f.rowid "
+        "JOIN service s ON s.id=l.service_id JOIN entity e ON e.id=s.entity_id WHERE layer_fts MATCH 'k'"
+    ).fetchall()  # fake_result gives every layer the keyword 'k'
+    assert len(hits) == 3 and hits[0][1] == "Agency"
+    view = con.execute(
+        "SELECT service_url, name, keywords, country FROM layer_doc"
+    ).fetchall()
+    assert (
+        len(view) == 3
+        and {v[3] for v in view} == {"Italy"}
+        and all(v[2] == "k" for v in view)
+    )
+
+
+def test_metadata_links_become_documents_capped_per_service(tmp_path):
+    path = tmp_path / "crawl.sqlite"
+    con = crawl.open_db(path)
+    result = fake_result(60)
+    for n, layer in enumerate(result["layers"]):
+        layer["metadata_url"] = f"https://meta.test/{n:03d}" if n < 55 else ""
+    row = crawl.service_row(
+        item("a:wms:0", "Spain"), result, 1, 0.1, "2026-11-12T08:00:00Z"
+    )
+    crawl.store_service(con, row, result["layers"])
+    con.close()
+    out = tmp_path / "catalog.sqlite"
+    crawl.to_catalog_db(path, out, log=lambda *a: None)
+    docs = (
+        sqlite3.connect(out)
+        .execute("SELECT kind, path_or_url, note FROM document ORDER BY path_or_url")
+        .fetchall()
+    )
+    assert len(docs) == crawl.MAX_LINKS_PER_SERVICE == 50
+    assert docs[0] == (
+        "link",
+        "https://meta.test/000",
+        "layer metadata link, not downloaded",
+    )
+
+
+def test_the_catalogue_database_is_rebuilt_from_scratch_each_time(tmp_path):
+    out = tmp_path / "catalog.sqlite"
+    crawl.to_catalog_db(
+        crawl_db_with(tmp_path, [("a:wms:0", "A", "France", "ok", 2)]),
+        out,
+        log=lambda *a: None,
+    )
+    again = crawl.to_catalog_db(
+        crawl_db_with(
+            tmp_path,
+            [("a:wms:0", "A", "France", "ok", 2), ("b:wms:0", "B", "Spain", "ok", 1)],
+        ),
+        out,
+        log=lambda *a: None,
+    )
+    assert again == (2, 2, 3)
+    assert (
+        sqlite3.connect(out).execute("SELECT COUNT(*) FROM entity").fetchone()[0] == 2
+    )
+    assert not list(tmp_path.glob("*.building"))
