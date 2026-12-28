@@ -26,7 +26,9 @@ name: test
 
 jobs:
   verify-pure:
-    runs-on: ubuntu-latest
+    # pinned: ubuntu-latest moved to 26.04, which has no Python 3.9, the
+    # project's declared minimum that this job is there to test
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
