@@ -1,25 +1,16 @@
 """
 ui.wmts_export_task - runs gateways.wmts_export's ensure_wmts_def +
-clip_wmts_area as a real QgsTask, so materializing a clipped GeoTIFF
-doesn't block QGIS's UI thread for however long the GDAL CLI tools take
-- the same real reason ui.download_task exists for downloads.
+export_wmts_tiles as a real QgsTask, so writing the tiles doesn't block
+QGIS's UI thread - the same reason ui.download_task exists for downloads.
 
-Unlike ui.download_task, true cooperative cancellation isn't wired in
-here: gateways.wmts_export shells out to GDAL's own CLI tools
-(subprocess.run(..., check=True)), which offers no clean, safe way to
-interrupt a command already running partway through, short of killing
-the process outright - not attempted here. cancel() on this task only
-prevents starting the *next* of the two possible GDAL steps if the
-first hasn't finished yet; a step already running will run to
-completion regardless.
+Cancelling stops before the next tile: a GDAL command already running is
+left to finish (gateways.wmts_export runs it with subprocess.run), and
+nothing of a cancelled export is kept.
 
-logMessage is emitted for both GDAL commands this task issues (each
-already logged to QgsMessageLog's "SIGate" tab too, from within this
-same emission, matching the convention established for downloads/
-archive extraction/mosaic building) - a real Qt signal, not a plain
-callback invoked directly from the worker thread, since a caller (the
-owning dialog) needs to update a widget from it, which is only safe via
-Qt's own cross-thread signal delivery.
+logMessage is emitted for every GDAL command (also logged to QgsMessageLog's
+"SIGate" tab) and progressed after every tile. Both are real Qt signals, not
+plain callbacks from the worker thread, since the owning dialog updates
+widgets from them, which is only safe through Qt's cross-thread delivery.
 """
 
 from typing import List, Optional, Tuple
@@ -33,6 +24,7 @@ from sigate.gateways import wmts_export
 class WmtsExportTask(QgsTask):
     finishedExport = pyqtSignal()
     logMessage = pyqtSignal(str)
+    progressed = pyqtSignal(int, int)  # tiles done, tiles in all
 
     def __init__(
         self,
@@ -48,7 +40,6 @@ class WmtsExportTask(QgsTask):
         bbox_crs: Optional[str] = None,
         tilematrix: Optional[str] = None,
         creation_options: Optional[List[str]] = None,
-        tmp_dir: Optional[str] = None,
     ) -> None:
         super().__init__("SIGate WMTS export", QgsTask.Flag.CanCancel)
         self._def_path = def_path
@@ -63,8 +54,9 @@ class WmtsExportTask(QgsTask):
         self._tilematrix = tilematrix
         self._out_path = out_path
         self._creation_options = creation_options
-        self._tmp_dir = tmp_dir
         self.exception: Optional[Exception] = None
+        self.stopped = False  # cancelled before the export was complete
+        self.result: Optional[wmts_export.TileExport] = None
 
     def _log(self, message: str) -> None:
         self.logMessage.emit(message)
@@ -86,17 +78,22 @@ class WmtsExportTask(QgsTask):
                 log=self._log,
             )
             if self.isCanceled():
+                self.stopped = True
                 return False
-            wmts_export.clip_wmts_area(
+            self.result = wmts_export.export_wmts_tiles(
                 source,
                 self._bbox,
                 self._out_path,
                 bbox_crs=self._bbox_crs,
                 creation_options=self._creation_options,
-                tmp_dir=self._tmp_dir,
                 gdal_config=self._gdal_config,
+                progress=self.progressed.emit,
+                should_continue=lambda: not self.isCanceled(),
                 log=self._log,
             )
+        except wmts_export.ExportCancelled:
+            self.stopped = True
+            return False
         except Exception as e:  # noqa: BLE001 - reported via .exception, not raised here
             self.exception = e
             return False

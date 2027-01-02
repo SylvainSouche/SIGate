@@ -20,11 +20,11 @@ ui.connection_manager's docstring; this module's own part of it is
 collect_layer_choices_for_gateway, handling exactly one gateway instance
 per call rather than iterating all of a source's instances.
 
-"Export clipped area as GeoTIFF" (gateways.wmts_export, ui.wmts_export_
+"Export clipped area as GeoTIFF tiles" (gateways.wmts_export, ui.wmts_export_
 task/ui.wmts_export_dialog) is a second, genuinely different capability
 alongside "Add to map": rather than handing a live connection off to
-QGIS's own provider, it materializes a real, standalone GeoTIFF file
-clipped to the current map canvas extent. The canvas extent (whatever
+QGIS's own provider, it writes the current map canvas extent to disk as
+GeoTIFF tiles with a virtual raster (VRT) and pyramids over them. The canvas extent (whatever
 CRS the current project happens to use) is reprojected into the
 selected layer's own CRS first via QgsCoordinateTransform, since QGIS's
 own real transform machinery is available to do this correctly. Runs on
@@ -63,6 +63,7 @@ from sigate.api.uris import WMS_PROVIDER_KEY  # noqa: F401  (kept for callers)
 from sigate.gateways.wmts_export import (
     build_gdal_http_headers_config,
     estimate_export_size,
+    tiles_folder,
     wmts_def_cache_filename,
 )
 from . import settings as sigate_settings
@@ -347,7 +348,7 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
         layout.addWidget(self.add_button)
 
         self.export_button = QPushButton(
-            self.tr("Export clipped area as GeoTIFF..."), self
+            self.tr("Export clipped area as GeoTIFF tiles..."), self
         )
         self.export_button.clicked.connect(self._on_export_clicked)
         layout.addWidget(self.export_button)
@@ -437,8 +438,8 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
             )
 
     def _on_export_clicked(self) -> None:
-        """Materializes a real, standalone GeoTIFF clipped to the
-        current map canvas extent, reprojected into the selected
+        """Writes the current map canvas extent as GeoTIFF tiles with a VRT
+        over them, reprojected into the selected
         layer's own CRS first - a genuinely different capability from
         Add to map's live connection handoff, ported from a standalone
         script (gateways.wmts_export) confirmed working against real
@@ -541,7 +542,7 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
                         "pixels (~{:.1f} GB uncompressed). The actual file "
                         "will likely be smaller once compressed, but this "
                         "may take a long time and use significant disk "
-                        "space during the clip. Continue?"
+                        "space during the export. Continue?"
                     ).format(estimate.width_px, estimate.height_px, size_gb),
                 )
                 if proceed != QMessageBox.StandardButton.Yes:
@@ -549,14 +550,16 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
 
         out_path, _ = QFileDialog.getSaveFileName(
             self,
-            self.tr("Export clipped area as GeoTIFF"),
+            self.tr("Export clipped area as GeoTIFF tiles"),
             "",
-            self.tr("GeoTIFF (*.tif)"),
+            self.tr("Virtual raster over GeoTIFF tiles (*.vrt)"),
         )
         if not out_path:
             return
-        if not out_path.lower().endswith(".tif"):
-            out_path += ".tif"
+        if out_path.lower().endswith((".tif", ".tiff")):
+            out_path = out_path.rsplit(".", 1)[0]
+        if not out_path.lower().endswith(".vrt"):
+            out_path += ".vrt"
 
         gateway = self.connection_manager.current_gateway()
         gdal_config = []
@@ -571,11 +574,9 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
 
         # Colocated with the output file itself, not the QGIS profile's
         # settings directory - a hidden, out-of-the-way location the
-        # user doesn't see or control, unlike tmp_dir's own handling just
-        # below, which already puts the scratch clip right next to the
-        # output for exactly this reason (guaranteed writable, since the
-        # user just chose it as a save location, and visible rather than
-        # hidden). This does give up reusing one cached definition across
+        # user doesn't see or control. Next to the output is guaranteed
+        # writable, since the user just chose it as a save location, and
+        # visible rather than hidden. This does give up reusing one cached definition across
         # exports saved to different output directories - accepted,
         # since predictability and not writing into a location the user
         # didn't choose matters more for a single interactive export
@@ -601,13 +602,6 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
             bbox_crs=crs,
             tilematrix=chosen_tilematrix,
             out_path=out_path,
-            # The scratch clip (JPEG pipeline only) needs somewhere
-            # writable - the output file's own directory is guaranteed
-            # to be, since the user just chose it as a save location,
-            # unlike relying on the process's current working directory
-            # or assuming a system temp dir is writable in this specific
-            # environment.
-            tmp_dir=str(Path(out_path).parent),
         )
 
         if not succeeded:
@@ -621,7 +615,11 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
                 )
             return
 
-        self.status_label.setText(self.tr("Exported: {}").format(out_path))
+        self.status_label.setText(
+            self.tr("Exported: {} (tiles in {})").format(
+                out_path, tiles_folder(out_path).name
+            )
+        )
         with group_scope(choice.source_display_name):
             emit_in_scope(
                 lambda: self.addRasterLayer.emit(out_path, Path(out_path).stem, "gdal")

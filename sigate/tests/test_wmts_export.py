@@ -8,31 +8,14 @@ than a real binary - these tests confirm the exact commands/XML
 manipulation this module performs, not GDAL's own behavior.
 """
 
+import json
+import subprocess
+import pytest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 
 from sigate.gateways import wmts_export
-
-
-def _fake_gdal_version_result():
-    return SimpleNamespace(
-        stdout=b"GDAL 3.11.0, released 2025/05/01\n", stderr=b"", returncode=0
-    )
-
-
-def _stub_version_check(inner_run):
-    """Wraps a test's own fake `run` so clip_wmts_area's upfront
-    check_gdal_version call gets a plausible successful response,
-    letting each test below keep asserting only on the *clip* command
-    it actually cares about, unaffected by the version check itself."""
-
-    def wrapped(cmd, **kwargs):
-        if cmd[:2] == ["gdal", "--version"]:
-            return _fake_gdal_version_result()
-        return inner_run(cmd, **kwargs)
-
-    return wrapped
 
 
 def test_wmts_source_string_without_style():
@@ -130,7 +113,7 @@ def test_wmts_def_cache_filename_distinguishes_tilematrix():
 def test_ensure_wmts_def_passes_tilematrix_through_to_the_source_string(tmp_path):
     calls = []
 
-    def fake_run(cmd, check=True, capture_output=True):
+    def fake_run(cmd, check=True, capture_output=True, **kwargs):
         calls.append(cmd)
         _fake_gdal_translate_wmts_def(cmd)
 
@@ -156,7 +139,7 @@ def test_build_gdal_http_headers_config():
     ]
 
 
-def _fake_gdal_translate_wmts_def(cmd, check=True, capture_output=True):
+def _fake_gdal_translate_wmts_def(cmd, check=True, capture_output=True, **kwargs):
     """Stands in for a real `gdal_translate ... -of WMTS` call - writes a
     minimal, valid WMTS XML definition to the output path, the way the
     real GDAL tool would."""
@@ -168,7 +151,7 @@ def _fake_gdal_translate_wmts_def(cmd, check=True, capture_output=True):
 def test_ensure_wmts_def_generates_once_and_sets_max_connections(tmp_path):
     calls = []
 
-    def fake_run(cmd, check=True, capture_output=True):
+    def fake_run(cmd, check=True, capture_output=True, **kwargs):
         calls.append(cmd)
         _fake_gdal_translate_wmts_def(cmd)
 
@@ -256,201 +239,6 @@ def test_ensure_wmts_def_logs_the_command_when_generating(tmp_path):
     assert logged[0].startswith("+ gdal_translate ")
 
 
-def test_clip_wmts_area_uses_two_step_pipeline_for_jpeg(tmp_path):
-    calls = []
-
-    def fake_run(cmd, check=True, capture_output=True):
-        calls.append(cmd)
-        if cmd[0] == "gdal":
-            # the "clip" step must produce the scratch file the
-            # translate step expects to read from
-            scratch_path = cmd[-2]
-            open(scratch_path, "wb").close()
-
-    out_path = str(tmp_path / "out.tif")
-    result = wmts_export.clip_wmts_area(
-        "wmts_def.xml",
-        bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path=out_path,
-        tmp_dir=str(tmp_path),
-        run=_stub_version_check(fake_run),
-    )
-
-    assert result == out_path
-    assert len(calls) == 2
-    clip_cmd, translate_cmd = calls
-    assert clip_cmd[:3] == ["gdal", "raster", "clip"]
-    assert "--bbox=1.0,2.0,3.0,4.0" in clip_cmd
-    assert "--co=COMPRESS=DEFLATE" in clip_cmd
-    assert translate_cmd[0] == "gdal_translate"
-    assert "-mask" in translate_cmd and "4" in translate_cmd
-    assert "GDAL_TIFF_INTERNAL_MASK" in translate_cmd
-    assert translate_cmd[-1] == out_path
-
-
-def test_clip_wmts_area_includes_bbox_crs_when_given(tmp_path):
-    """The actual safety fix requested directly ("we must be careful not
-    to mix crs between canvas extent and gdal_translate coordinates"):
-    bbox_crs must reach the real gdal raster clip command as an explicit
-    --bbox-crs flag, not be left for GDAL to assume matches the input
-    dataset's own CRS."""
-    calls = []
-
-    def fake_run(cmd, check=True, capture_output=True):
-        calls.append(cmd)
-
-    wmts_export.clip_wmts_area(
-        "wmts_def.xml",
-        bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path=str(tmp_path / "out.tif"),
-        bbox_crs="EPSG:3857",
-        creation_options=["COMPRESS=DEFLATE"],
-        run=_stub_version_check(fake_run),
-    )
-    assert "--bbox-crs=EPSG:3857" in calls[0]
-
-
-def test_clip_wmts_area_omits_bbox_crs_when_not_given(tmp_path):
-    calls = []
-
-    def fake_run(cmd, check=True, capture_output=True):
-        calls.append(cmd)
-
-    wmts_export.clip_wmts_area(
-        "wmts_def.xml",
-        bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path=str(tmp_path / "out.tif"),
-        creation_options=["COMPRESS=DEFLATE"],
-        run=_stub_version_check(fake_run),
-    )
-    assert not any("--bbox-crs" in arg for arg in calls[0])
-
-
-def test_clip_wmts_area_includes_bbox_crs_in_the_jpeg_pipelines_clip_step(tmp_path):
-    calls = []
-
-    def fake_run(cmd, check=True, capture_output=True):
-        calls.append(cmd)
-        if cmd[0] == "gdal":
-            open(cmd[-2], "wb").close()
-
-    wmts_export.clip_wmts_area(
-        "wmts_def.xml",
-        bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path=str(tmp_path / "out.tif"),
-        bbox_crs="EPSG:2154",
-        tmp_dir=str(tmp_path),
-        run=_stub_version_check(fake_run),
-    )
-    clip_cmd = calls[0]
-    assert "--bbox-crs=EPSG:2154" in clip_cmd
-
-
-def test_clip_wmts_area_defaults_tmp_dir_to_the_real_os_temp_dir(tmp_path, monkeypatch):
-    """Regression test for a real reported failure ("read only /tmp...").
-    An earlier version defaulted tmp_dir to "." (the process's current
-    working directory), which for a GUI application like QGIS is
-    frequently somewhere unrelated to user data and not guaranteed
-    writable at all. Confirmed here by monkeypatching
-    tempfile.gettempdir() itself and checking the scratch directory
-    that TemporaryDirectory actually receives as its `dir` argument is
-    exactly that, not "." and not anything else."""
-    import tempfile as tempfile_module
-
-    fake_os_tmp = str(tmp_path / "fake_os_tmp")
-    Path(fake_os_tmp).mkdir()
-    monkeypatch.setattr(tempfile_module, "gettempdir", lambda: fake_os_tmp)
-
-    captured_dirs = []
-    real_temporary_directory = tempfile_module.TemporaryDirectory
-
-    class RecordingTemporaryDirectory(real_temporary_directory):
-        def __init__(self, *a, **k):
-            captured_dirs.append(k.get("dir"))
-            super().__init__(*a, **k)
-
-    monkeypatch.setattr(
-        wmts_export.tempfile, "TemporaryDirectory", RecordingTemporaryDirectory
-    )
-
-    def fake_run(cmd, check=True, capture_output=True):
-        if cmd[0] == "gdal":
-            open(cmd[-2], "wb").close()
-
-    wmts_export.clip_wmts_area(
-        "wmts_def.xml",
-        bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path=str(tmp_path / "out.tif"),
-        run=_stub_version_check(fake_run),
-        # tmp_dir deliberately not given - this is the default path
-    )
-
-    assert captured_dirs == [fake_os_tmp]
-
-
-def test_clip_wmts_area_uses_single_step_for_non_jpeg_creation_options(tmp_path):
-    calls = []
-
-    def fake_run(cmd, check=True, capture_output=True):
-        calls.append(cmd)
-
-    out_path = str(tmp_path / "out.tif")
-    wmts_export.clip_wmts_area(
-        "wmts_def.xml",
-        bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path=out_path,
-        creation_options=["COMPRESS=DEFLATE", "TILED=YES"],
-        run=_stub_version_check(fake_run),
-    )
-
-    assert len(calls) == 1
-    cmd = calls[0]
-    assert cmd[:3] == ["gdal", "raster", "clip"]
-    assert "--co=COMPRESS=DEFLATE" in cmd
-    assert "--co=COMPRESS=JPEG" not in cmd
-    assert cmd[-2] == out_path
-
-
-def test_clip_wmts_area_includes_gdal_http_headers_config_when_given(tmp_path):
-    calls = []
-
-    def fake_run(cmd, check=True, capture_output=True):
-        calls.append(cmd)
-
-    wmts_export.clip_wmts_area(
-        "wmts_def.xml",
-        bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path=str(tmp_path / "out.tif"),
-        creation_options=["COMPRESS=DEFLATE"],
-        gdal_config=["--config", "GDAL_HTTP_HEADERS", "apikey: secret"],
-        run=_stub_version_check(fake_run),
-    )
-    assert "--config" in calls[0]
-    assert "apikey: secret" in calls[0]
-
-
-def test_clip_wmts_area_logs_both_commands_for_the_jpeg_pipeline(tmp_path):
-    def fake_run(cmd, check=True, capture_output=True):
-        if cmd[0] == "gdal":
-            open(cmd[-2], "wb").close()
-
-    logged = []
-    wmts_export.clip_wmts_area(
-        "wmts_def.xml",
-        bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path=str(tmp_path / "out.tif"),
-        tmp_dir=str(tmp_path),
-        run=_stub_version_check(fake_run),
-        log=logged.append,
-    )
-    assert len(logged) == 2
-    assert logged[0].startswith("+ gdal raster clip")
-    assert logged[1].startswith("+ gdal_translate")
-
-
-# --------------------------------------------------------------------------- error surfacing + version check
-
-
 def test_gdal_command_error_includes_real_stderr_not_the_generic_message():
     """Regression test for the actual reported failure ("Could not
     export the clipped area: Command '[...]' returned non-zero exit
@@ -460,7 +248,7 @@ def test_gdal_command_error_includes_real_stderr_not_the_generic_message():
     contains it."""
     import subprocess
 
-    def failing_run(cmd, check=True, capture_output=True):
+    def failing_run(cmd, check=True, capture_output=True, **kwargs):
         raise subprocess.CalledProcessError(
             returncode=1,
             cmd=cmd,
@@ -483,7 +271,7 @@ def test_gdal_command_error_falls_back_to_stdout_when_stderr_is_empty():
     the real error text must still surface either way."""
     import subprocess
 
-    def failing_run(cmd, check=True, capture_output=True):
+    def failing_run(cmd, check=True, capture_output=True, **kwargs):
         raise subprocess.CalledProcessError(
             returncode=1, cmd=cmd, output=b"diagnostic on stdout instead", stderr=b""
         )
@@ -495,71 +283,184 @@ def test_gdal_command_error_falls_back_to_stdout_when_stderr_is_empty():
         assert "diagnostic on stdout instead" in str(e)
 
 
-def test_check_gdal_version_succeeds_for_a_new_enough_version():
-    def fake_run(cmd, capture_output=True, check=True):
-        return SimpleNamespace(stdout=b"GDAL 3.11.2, released 2025/06/01\n")
-
-    assert wmts_export.check_gdal_version(run=fake_run) == (3, 11)
+# ------------------------------------------------- the tiled export
 
 
-def test_check_gdal_version_accepts_a_newer_major_version_too():
-    def fake_run(cmd, capture_output=True, check=True):
-        return SimpleNamespace(stdout=b"GDAL 4.0.0, released 2027/01/01\n")
+class FakeGdal:
+    """Stands in for the GDAL tools: answers gdalinfo and gdaltransform, and
+    writes the files gdal_translate and gdalbuildvrt would."""
 
-    assert wmts_export.check_gdal_version(run=fake_run) == (4, 0)
+    def __init__(
+        self, width=10000, height=9000, bands=4, epsg="25833", fail_on_tile=None
+    ):
+        self.width, self.height, self.bands, self.epsg = width, height, bands, epsg
+        self.fail_on_tile = fail_on_tile
+        self.commands, self.tiles_written = [], 0
+
+    def __call__(self, cmd, **kwargs):
+        self.commands.append(cmd)
+        assert kwargs.get("timeout"), "every GDAL command has a timeout"
+        tool = cmd[0]
+        if tool == "gdalinfo":
+            wkt = (
+                'PROJCRS["x",BASEGEOGCRS["y",ID["EPSG",4258]],ID["EPSG",%s]]'
+                % self.epsg
+            )
+            info = {
+                "size": [self.width, self.height],
+                "geoTransform": [1000.0, 10.0, 0.0, 100000.0, 0.0, -10.0],
+                "bands": [{}] * self.bands,
+                "coordinateSystem": {"wkt": wkt},
+            }
+            return SimpleNamespace(stdout=json.dumps(info).encode())
+        if tool == "gdaltransform":
+            # "reprojection": shift by a thousand units
+            moved = [
+                "%s %s 0" % (float(x) + 1000, float(y) + 1000)
+                for x, y in (
+                    line.split()
+                    for line in kwargs["input"].decode().split("\n")
+                    if line
+                )
+            ]
+            return SimpleNamespace(stdout=("\n".join(moved) + "\n").encode())
+        if tool == "gdal_translate":
+            self.tiles_written += 1
+            if self.tiles_written == self.fail_on_tile:
+                raise subprocess.CalledProcessError(1, cmd, b"", b"server said no")
+            Path(cmd[-1]).write_bytes(b"tile %d" % self.tiles_written)
+        if tool == "gdalbuildvrt":
+            vrt = Path(cmd[-1])
+            listing = Path(cmd[cmd.index("-input_file_list") + 1]).read_text().split()
+            vrt.write_text(
+                "<VRTDataset>"
+                + "".join(
+                    '<SourceFilename relativeToVRT="1">%s</SourceFilename>'
+                    % Path(t).relative_to(vrt.parent).as_posix()
+                    for t in listing
+                )
+                + "</VRTDataset>"
+            )
+        if tool == "gdaladdo":
+            vrt = next(c for c in cmd if c.endswith(".vrt"))
+            Path(vrt + ".ovr").write_bytes(b"ovr")
+        return SimpleNamespace(stdout=b"")
+
+    def ran(self, tool):
+        return [c for c in self.commands if c[0] == tool]
 
 
-def test_check_gdal_version_raises_for_a_too_old_version():
-    def fake_run(cmd, capture_output=True, check=True):
-        return SimpleNamespace(stdout=b"GDAL 3.6.2, released 2023/01/02\n")
-
-    try:
-        wmts_export.check_gdal_version(run=fake_run)
-        assert False, "expected GdalVersionTooOld"
-    except wmts_export.GdalVersionTooOld as e:
-        assert e.found_version == "3.6"
-        assert "3.6" in str(e)
-        assert "3.11" in str(e)
+def export(tmp_path, gdal, bbox=(1000, 10000, 101000, 100000), **kwargs):
+    return wmts_export.export_wmts_tiles(
+        "source.xml", bbox, str(tmp_path / "area.vrt"), run=gdal, **kwargs
+    )
 
 
-def test_check_gdal_version_raises_with_a_clear_message_when_gdal_is_missing():
-    def fake_run(cmd, capture_output=True, check=True):
-        raise FileNotFoundError("No such file or directory: 'gdal'")
+def test_the_export_is_tiles_with_a_vrt_and_pyramids_over_them(tmp_path):
+    gdal = FakeGdal()  # 10000 x 9000 pixels of 10 units from (1000, 100000)
+    seen = []
+    result = export(
+        tmp_path, gdal, progress=lambda done, total: seen.append((done, total))
+    )
+    names = sorted(p.name for p in (tmp_path / "area_tiles").iterdir())
+    assert names == [f"area_r{r:03d}_c{c:03d}.tif" for r in range(3) for c in range(3)]
+    assert (result.width, result.height) == (10000, 9000) and len(
+        result.tile_paths
+    ) == 9
+    assert (tmp_path / "area.vrt").is_file() and (tmp_path / "area.vrt.ovr").is_file()
+    assert seen[0] == (1, 9) and seen[-1] == (9, 9)
+    assert not [
+        p for p in tmp_path.iterdir() if p.name.startswith(".")
+    ]  # no work folder left
+    windows = [
+        c[c.index("-srcwin") + 1 : c.index("-srcwin") + 5]
+        for c in gdal.ran("gdal_translate")
+    ]
+    assert windows[0] == ["0", "0", "4096", "4096"]
+    assert windows[-1] == [
+        "8192",
+        "8192",
+        "1808",
+        "808",
+    ]  # the last one is what remains
 
-    try:
-        wmts_export.check_gdal_version(run=fake_run)
-        assert False, "expected GdalVersionTooOld"
-    except wmts_export.GdalVersionTooOld as e:
-        assert e.found_version is None
+
+def test_rgba_tiles_are_jpeg_with_alpha_as_a_mask(tmp_path):
+    gdal = FakeGdal(width=100, height=100)
+    export(tmp_path, gdal)
+    command = gdal.ran("gdal_translate")[0]
+    assert (
+        "-mask" in command
+        and "COMPRESS=JPEG" in command
+        and "GDAL_TIFF_INTERNAL_MASK" in command
+    )
+    assert not gdal.ran("gdaladdo")  # too small to need pyramids
+    assert not gdal.ran("gdaltransform")  # no other CRS given
 
 
-def test_check_gdal_version_raises_when_output_is_unparseable():
-    def fake_run(cmd, capture_output=True, check=True):
-        return SimpleNamespace(stdout=b"not a version string at all")
+def test_a_single_band_source_is_written_losslessly(tmp_path):
+    gdal = FakeGdal(width=100, height=100, bands=1)
+    export(tmp_path, gdal)
+    command = gdal.ran("gdal_translate")[0]
+    assert (
+        "COMPRESS=DEFLATE" in command
+        and "COMPRESS=JPEG" not in command
+        and "-mask" not in command
+    )
 
-    try:
-        wmts_export.check_gdal_version(run=fake_run)
-        assert False, "expected GdalVersionTooOld"
-    except wmts_export.GdalVersionTooOld as e:
-        assert e.found_version is None
+
+def test_a_bbox_in_another_crs_is_reprojected_first(tmp_path):
+    gdal = FakeGdal()
+    result = export(tmp_path, gdal, bbox=(0, 9000, 1000, 10000), bbox_crs="EPSG:4326")
+    assert gdal.ran("gdaltransform")[0][1:] == [
+        "-s_srs",
+        "EPSG:4326",
+        "-t_srs",
+        "EPSG:25833",
+    ]
+    assert (result.width, result.height) == (100, 100)
+    same = FakeGdal()
+    export(tmp_path, same, bbox=(1000, 10000, 2000, 11000), bbox_crs="epsg:25833")
+    assert not same.ran("gdaltransform")
 
 
-def test_clip_wmts_area_raises_clearly_when_gdal_is_too_old(tmp_path):
-    """End-to-end: clip_wmts_area itself must fail with the clear
-    version message, not attempt the clip and fail cryptically."""
+def test_the_window_is_whole_pixels_cut_to_the_source():
+    grid = wmts_export.SourceGrid(100, 100, 0.0, 1000.0, 10.0, -10.0, 4, "EPSG:1")
+    assert wmts_export.pixel_window(grid, (15, 905, 25, 985)) == (1, 1, 2, 9)
+    assert wmts_export.pixel_window(grid, (-500, -500, 5000, 5000)) == (0, 0, 100, 100)
+    with pytest.raises(wmts_export.ExportAreaError):
+        wmts_export.pixel_window(grid, (2000, 2000, 3000, 3000))
 
-    def fake_run(cmd, capture_output=True, check=True):
-        if cmd[:2] == ["gdal", "--version"]:
-            return SimpleNamespace(stdout=b"GDAL 3.8.0, released 2024/01/01\n")
-        raise AssertionError("must not attempt the actual clip on a too-old GDAL")
 
-    try:
-        wmts_export.clip_wmts_area(
-            "wmts_def.xml",
-            bbox=(1.0, 2.0, 3.0, 4.0),
-            out_path=str(tmp_path / "out.tif"),
-            run=fake_run,
+def test_a_failed_tile_keeps_the_earlier_export(tmp_path):
+    export(tmp_path, FakeGdal(width=5000, height=100))
+    before = {p.name: p.read_bytes() for p in (tmp_path / "area_tiles").iterdir()}
+    vrt = (tmp_path / "area.vrt").read_text()
+    with pytest.raises(wmts_export.GdalCommandError, match="server said no"):
+        export(tmp_path, FakeGdal(width=5000, height=100, fail_on_tile=2))
+    assert {
+        p.name: p.read_bytes() for p in (tmp_path / "area_tiles").iterdir()
+    } == before
+    assert (tmp_path / "area.vrt").read_text() == vrt
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".")]
+
+
+def test_cancelling_keeps_nothing_new(tmp_path):
+    asked = []
+    with pytest.raises(wmts_export.ExportCancelled):
+        export(
+            tmp_path,
+            FakeGdal(),
+            should_continue=lambda: asked.append(1) or len(asked) <= 2,
         )
-        assert False, "expected GdalVersionTooOld"
-    except wmts_export.GdalVersionTooOld:
-        pass
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_smaller_export_of_the_same_name_removes_only_its_own_old_tiles(tmp_path):
+    export(tmp_path, FakeGdal(width=9000, height=100))
+    (tmp_path / "area_tiles" / "mine.tif").write_bytes(b"the user's own file")
+    export(tmp_path, FakeGdal(width=100, height=100))
+    assert sorted(p.name for p in (tmp_path / "area_tiles").iterdir()) == [
+        "area_r000_c000.tif",
+        "mine.tif",
+    ]

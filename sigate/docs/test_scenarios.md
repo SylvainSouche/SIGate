@@ -523,16 +523,24 @@ For sources with no native language option (Atom/catalog entry titles) - distinc
 
 ---
 
-## TC12b — WM(T)S: export a clipped area as GeoTIFF - GDAL version check and real error messages
-Directly answers a real reported failure ("Could not export the clipped area: Command '[...]' returned non-zero exit status 1.") - both fixes here should be visible now.
+## TC12b — WM(T)S: export the map view as GeoTIFF tiles with a VRT (0.1.10)
+Needs a real QGIS, real network and GDAL on PATH with the WMS/WMTS driver.
 
-1. If you can arrange it, test against a GDAL install **older than 3.11** (or temporarily rename/hide `gdal` from PATH).
+1. Add a tiled layer (for example SIGate WMS/WMTS, Norsk Polarinstitutt, the Svalbard base map), zoom to an area, select the layer in the tab and click **Export clipped area as GeoTIFF tiles...**. Choose a zoom level if asked, then the name `test.vrt`.
 
-**Expected**: the export fails immediately with a clear message naming the actual GDAL version found (or that GDAL couldn't be found at all) and stating the 3.11 requirement - not a generic subprocess error, and not a partial attempt at the clip first.
+**Expected**: the progress bar counts tiles. Afterwards the folder holds `test.vrt`, `test.vrt.ovr` (unless the area is under about 500 pixels), `test_tiles/` with `test_r000_c000.tif`..., and a `wmts_def_*.xml`; `test` is added to the project, in the right place, with no visible seams between tiles.
 
-2. With a real GDAL >= 3.11, attempt an export that you have reason to expect might fail (e.g. a bbox with no real tile coverage for that specific layer/zoom, or a deliberately malformed layer choice).
+2. Export a large area under the same name and click **Cancel** while the bar advances.
 
-**Expected**: if it does fail, the warning dialog's message now includes GDAL's own real error text (e.g. a specific "no such TileMatrixSet" or driver-level complaint), not just "returned non-zero exit status 1." Check the Log Messages panel too - the actual `gdal`/`gdal_translate` commands run should be visible there regardless of outcome (unchanged from before this fix).
+**Expected**: the status says the export was cancelled; `test.vrt` and its tiles are still the ones of step 1, and no hidden `.test_*` folder remains.
+
+3. Export a smaller area under the same name.
+
+**Expected**: `test_tiles/` holds only the new tiles; a file of your own placed in that folder is still there.
+
+4. Select a plain WMS layer and click the export button. **Expected**: the message that the export needs a tiled layer.
+
+5. Break the access (disconnect the network) and export. **Expected**: the warning carries GDAL's own error text, and the Log Messages panel (SIGate) shows the commands run.
 
 ---
 

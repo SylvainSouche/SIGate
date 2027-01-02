@@ -581,7 +581,7 @@ def test_export_reprojects_canvas_extent_and_calls_run_modal(qgis_app, monkeypat
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "GeoTIFF (*.tif)")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "VRT (*.vrt)")),
     )
     captured = {}
 
@@ -602,16 +602,16 @@ def test_export_reprojects_canvas_extent_and_calls_run_modal(qgis_app, monkeypat
     widget._on_export_clicked()
 
     assert captured["layer"] == "ORTHOIMAGERY.ORTHOPHOTOS"
-    assert captured["out_path"] == "/tmp/out.tif"
+    assert captured["out_path"] == "/tmp/out.vrt"
     assert captured["bbox_crs"] == "EPSG:3857"
-    assert captured["tmp_dir"] == "/tmp"  # the output file's own directory
+    assert "tmp_dir" not in captured
     assert Path(captured["def_path"]).parent == Path(
         "/tmp"
     )  # regression: was the QGIS profile settings dir, flagged as unacceptable
     assert captured["bbox"] == pytest.approx(
         (extent.xMinimum(), extent.yMinimum(), extent.xMaximum(), extent.yMaximum())
     )
-    assert added == [("/tmp/out.tif", "out", "gdal")]
+    assert added == [("/tmp/out.vrt", "out", "gdal")]
     assert "Exported" in widget.status_label.text()
 
 
@@ -624,7 +624,7 @@ def test_export_appends_tif_extension_if_missing(qgis_app, monkeypatch):
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out", "GeoTIFF (*.tif)")),
+        staticmethod(lambda *a, **k: ("/tmp/out", "VRT (*.vrt)")),
     )
     captured = {}
 
@@ -638,7 +638,7 @@ def test_export_appends_tif_extension_if_missing(qgis_app, monkeypatch):
     widget.list_widget.setCurrentRow(0)
     widget._on_export_clicked()
 
-    assert captured["out_path"] == "/tmp/out.tif"
+    assert captured["out_path"] == "/tmp/out.vrt"
 
 
 def test_export_does_nothing_when_file_dialog_is_cancelled(qgis_app, monkeypatch):
@@ -670,7 +670,7 @@ def test_export_reports_failure_via_message_box(qgis_app, monkeypatch):
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
     monkeypatch.setattr(
         widget_module,
@@ -701,7 +701,7 @@ def test_export_reports_cancellation_via_status_label(qgis_app, monkeypatch):
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
     monkeypatch.setattr(
         widget_module, "run_modal", lambda parent, **k: (False, None, True)
@@ -748,7 +748,7 @@ def test_export_shows_zoom_level_picker_when_multiple_levels_exist(
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
 
     def question_should_not_be_called(*a, **k):
@@ -800,7 +800,7 @@ def test_export_cancelled_from_zoom_level_picker_does_not_run(qgis_app, monkeypa
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
     monkeypatch.setattr(
         widget_module, "choose_zoom_level", lambda parent, levels, bbox: None
@@ -837,7 +837,7 @@ def test_export_with_a_single_level_does_not_show_the_picker(qgis_app, monkeypat
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
 
     def picker_should_not_be_called(parent, levels, bbox):
@@ -871,7 +871,7 @@ def test_export_uses_apikey_header_for_gated_gateway(qgis_app, monkeypatch, tmp_
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
     captured = {}
 
@@ -947,7 +947,7 @@ def test_export_warns_before_a_genuinely_huge_area_and_proceeds_on_yes(
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
     questions_shown = []
     monkeypatch.setattr(
@@ -974,7 +974,7 @@ def test_export_warns_before_a_genuinely_huge_area_and_proceeds_on_yes(
     widget._on_export_clicked()
 
     assert len(questions_shown) == 1
-    assert captured["out_path"] == "/tmp/out.tif"  # proceeded after "Yes"
+    assert captured["out_path"] == "/tmp/out.vrt"  # proceeded after "Yes"
 
 
 def test_export_warning_declined_does_not_run_the_export(qgis_app, monkeypatch):
@@ -986,7 +986,7 @@ def test_export_warning_declined_does_not_run_the_export(qgis_app, monkeypatch):
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
     monkeypatch.setattr(
         QMessageBox,
@@ -1017,7 +1017,7 @@ def test_export_does_not_warn_for_a_small_area(qgis_app, monkeypatch):
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
 
     def question_should_not_be_called(*a, **k):
@@ -1052,7 +1052,7 @@ def test_export_skips_size_check_when_finest_resolution_is_unknown(
     monkeypatch.setattr(
         QFileDialog,
         "getSaveFileName",
-        staticmethod(lambda *a, **k: ("/tmp/out.tif", "")),
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "")),
     )
 
     def question_should_not_be_called(*a, **k):

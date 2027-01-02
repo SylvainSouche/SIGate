@@ -15,7 +15,7 @@ _TASK_KWARGS = dict(
     tilematrixset="PM",
     style=None,
     bbox=(1.0, 2.0, 3.0, 4.0),
-    out_path="/tmp/out.tif",
+    out_path="/tmp/out.vrt",
 )
 
 
@@ -135,3 +135,17 @@ def test_run_modal_reports_a_real_exception_on_failure(qgis_app, monkeypatch):
     assert succeeded is False
     assert isinstance(exception, RuntimeError)
     assert was_cancelled is False
+
+
+def test_the_bar_counts_tiles(qgis_app):
+    dialog = _make_dialog(qgis_app)
+    assert dialog.progress_bar.maximum() == 0  # number of tiles not known yet
+    dialog._task.progressed.emit(3, 12)
+    assert (dialog.progress_bar.value(), dialog.progress_bar.maximum()) == (3, 12)
+
+
+def test_a_stopped_export_is_not_a_success(qgis_app):
+    dialog = _make_dialog(qgis_app)
+    dialog._task.stopped = True
+    dialog._on_finished()
+    assert dialog.succeeded is False and dialog.exception is None

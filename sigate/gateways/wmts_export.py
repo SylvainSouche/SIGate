@@ -1,52 +1,43 @@
 """
-gateways.wmts_export - materializes a real, standalone GeoTIFF clipped
-to a bounding box from a WMTS source, via GDAL's own CLI tools (`gdal
-raster clip`, `gdal_translate`) - a genuinely different capability from
-the WM(T)S tab's normal "Add to map" handoff, which only ever builds a
+gateways.wmts_export - materializes the area shown on the map from a WMTS
+source as a set of GeoTIFF tiles with a virtual raster (VRT) over them, via
+GDAL's own command-line tools - a genuinely different capability from the
+WM(T)S tab's normal "Add to map" handoff, which only ever builds a
 connection string for QGIS's own live, on-demand-rendering provider.
 
-Requires GDAL >= 3.11 (`gdal raster clip` is a fairly new CLI
-subcommand) on PATH - a separate external dependency from this plugin's
-existing detected-7z-executable pattern. Shells out to GDAL's CLI tools
-directly rather than the same logic via QGIS's own bundled GDAL Python
-bindings (osgeo.gdal): the CLI tools' own flags (--bbox, --bbox-crs,
--co, GDAL_HTTP_HEADERS, WMTS: connection strings) already cover
-everything this module needs, so re-deriving the same behavior through
-the Python bindings would add a second code path with no functional
-gain.
+What an export leaves on disk, for an output called area.vrt:
 
-Two real gaps found and fixed from an actual reported failure ("Could
-not export the clipped area: Command '[...]' returned non-zero exit
-status 1."):
+    area.vrt            the mosaic: open this one
+    area.vrt.ovr        its pyramids (overviews)
+    area_tiles/         area_r000_c000.tif, area_r000_c001.tif, ...
 
-1. `_run` always passed `capture_output=True` to `subprocess.run`, so
-   GDAL's real stderr/stdout was genuinely captured on every call - but
-   nothing ever surfaced it. `subprocess.CalledProcessError`'s own
-   `str()` (what a bare `except Exception as e: ...str(e)` chain
-   eventually displays, all the way up through
-   ui.wmts_export_task/ui.wmts_wms_widget) is exactly "Command '[...]'
-   returned non-zero exit status 1." - the actual GDAL error text was
-   sitting right there in `.stderr`, just never read. `_run` now raises
-   `GdalCommandError`, which includes the decoded stderr (falling back
-   to stdout, since some CLI tools write diagnostics there instead) in
-   its own message.
-2. No check ever confirmed GDAL is actually >= 3.11 before attempting
-   `gdal raster clip` - an older GDAL fails with a generic "'raster' is
-   not a gdal command" (or similar) that, before fix 1, was
-   indistinguishable from any other failure, and even after fix 1 isn't
-   an obviously-actionable message to someone who doesn't already know
-   this module's own version requirement. `check_gdal_version` now
-   confirms this upfront, once, with a clear, specific message,
-   confirmed against real `gdal --version` output shapes rather than
-   guessed.
+Each tile is an exact window of the source's own pixel grid (nothing is
+resampled), at most DEFAULT_TILE_PIXELS on a side, JPEG-compressed, with the
+source's transparency kept as an internal mask. Tiles are written to a
+temporary folder and moved into place only when all of them succeeded, so a
+failed or cancelled export leaves an earlier one of the same name intact.
+
+Shells out to GDAL's CLI tools (gdalinfo, gdaltransform, gdal_translate,
+gdalbuildvrt, gdaladdo) rather than the same logic through QGIS's bundled
+GDAL Python bindings (osgeo.gdal): the tools' own flags and connection
+strings already cover everything needed, and they are what this module's
+tests stand in for.
+
+A failed command raises GdalCommandError carrying GDAL's own stderr (falling
+back to stdout): a bare CalledProcessError only says "returned non-zero exit
+status 1", which was once all a real reported failure showed.
 """
 
+import json
+import math
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
 DEFAULT_JPEG_CREATION_OPTIONS = [
@@ -56,8 +47,11 @@ DEFAULT_JPEG_CREATION_OPTIONS = [
     "TILED=YES",
 ]
 
-MIN_GDAL_VERSION = (3, 11)
-_VERSION_PATTERN = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
+# The longest side of one exported tile, in pixels.
+DEFAULT_TILE_PIXELS = 4096
+# A single GDAL command (one tile, one VRT, one pyramid build) may not run
+# longer than this many seconds.
+GDAL_TIMEOUT = 1800
 
 
 class GdalCommandError(RuntimeError):
@@ -79,72 +73,12 @@ class GdalCommandError(RuntimeError):
         super().__init__(f"{' '.join(cmd)!r} exited with code {returncode}: {detail}")
 
 
-class GdalVersionTooOld(RuntimeError):
-    """Raised by check_gdal_version when GDAL on PATH is confirmed too
-    old for `gdal raster clip` (added in GDAL 3.11 - confirmed directly
-    against GDAL's own documentation), or when its version couldn't be
-    determined at all (gdal missing from PATH entirely, or unparseable
-    --version output)."""
-
-    def __init__(self, found_version: Optional[str], raw_output: str):
-        self.found_version = found_version
-        self.raw_output = raw_output
-        required = f"{MIN_GDAL_VERSION[0]}.{MIN_GDAL_VERSION[1]}"
-        if found_version:
-            message = (
-                f"GDAL {found_version} was found on PATH, but exporting a "
-                f"clipped area needs GDAL {required} or newer ('gdal raster "
-                "clip' is a fairly new CLI subcommand). Upgrade GDAL, or use "
-                "'Add to map' instead of exporting a clipped GeoTIFF."
-            )
-        else:
-            message = (
-                "Could not determine the installed GDAL version from "
-                f"'gdal --version' ({raw_output.strip()!r}) - is a recent "
-                f"enough 'gdal' command (GDAL {required}+) actually on PATH?"
-            )
-        super().__init__(message)
+class ExportCancelled(RuntimeError):
+    """The caller asked the export to stop; nothing of it was kept."""
 
 
-def check_gdal_version(run: Optional[Callable] = None) -> Tuple[int, int]:
-    """Confirms GDAL on PATH is new enough for `gdal raster clip` before
-    ever attempting the actual clip, so a too-old (or missing) GDAL
-    fails with one clear, specific, actionable message up front instead
-    of whatever cryptic error an old/absent `gdal` binary happens to
-    produce partway through a clip - which, before this function
-    existed, was genuinely indistinguishable from any other failure
-    (see this module's own docstring). Returns (major, minor) on
-    success.
-
-    The exact text `gdal --version` prints for the new (3.11+) unified
-    CLI entry point wasn't independently confirmed against a live
-    invocation this session - only that --version is a real, documented
-    option for it. Parsing here is deliberately format-tolerant (a bare
-    X.Y[.Z] pattern found anywhere in the output) rather than assuming
-    one exact prefix string, given that specific uncertainty - the
-    traditional GDAL tools' own version string ("GDAL 3.6.2, released
-    ...", confirmed real from an independent source) follows this same
-    X.Y.Z shape, so this should hold for the new entry point too even
-    if the exact surrounding wording differs."""
-    run = run or subprocess.run
-    try:
-        result = run(["gdal", "--version"], capture_output=True, check=True)
-    except (OSError, subprocess.CalledProcessError) as e:
-        stderr = getattr(e, "stderr", b"") or b""
-        raw = (
-            stderr.decode("utf-8", errors="replace")
-            if isinstance(stderr, bytes)
-            else str(e)
-        )
-        raise GdalVersionTooOld(None, raw or str(e)) from e
-    raw = (result.stdout or b"").decode("utf-8", errors="replace")
-    match = _VERSION_PATTERN.search(raw)
-    if not match:
-        raise GdalVersionTooOld(None, raw)
-    major, minor = int(match.group(1)), int(match.group(2))
-    if (major, minor) < MIN_GDAL_VERSION:
-        raise GdalVersionTooOld(f"{major}.{minor}", raw)
-    return (major, minor)
+class ExportAreaError(ValueError):
+    """The area asked for lies outside what the source covers."""
 
 
 def wmts_source_string(
@@ -253,14 +187,24 @@ def _run(
     cmd: List[str],
     run: Optional[Callable] = None,
     log: Optional[Callable[[str], None]] = None,
-):
+    stdin: Optional[str] = None,
+) -> str:
+    """Runs one GDAL command and returns what it printed. Raises
+    GdalCommandError with GDAL's own message when it fails."""
     if log is not None:
         log("+ " + " ".join(cmd))
     run = run or subprocess.run
+    extra = {} if stdin is None else {"input": stdin.encode("utf-8")}
     try:
-        run(cmd, check=True, capture_output=True)
+        done = run(cmd, check=True, capture_output=True, timeout=GDAL_TIMEOUT, **extra)
     except subprocess.CalledProcessError as e:
         raise GdalCommandError(cmd, e.returncode, e.stdout, e.stderr) from e
+    except subprocess.TimeoutExpired as e:
+        raise GdalCommandError(
+            cmd, -1, b"", f"no answer within {GDAL_TIMEOUT} s".encode()
+        ) from e
+    out = getattr(done, "stdout", b"") or b""
+    return out.decode("utf-8", errors="replace") if isinstance(out, bytes) else out
 
 
 def ensure_wmts_def(
@@ -297,6 +241,7 @@ def ensure_wmts_def(
     <MaxConnections> value is still updated in place if it differs from
     what's being asked for now."""
     if not os.path.exists(def_path):
+        os.makedirs(os.path.dirname(def_path) or ".", exist_ok=True)
         _run(
             [
                 "gdal_translate",
@@ -323,127 +268,290 @@ def ensure_wmts_def(
     return def_path
 
 
-def clip_wmts_area(
+@dataclass(frozen=True)
+class SourceGrid:
+    """The pixel grid of a raster source as gdalinfo reports it."""
+
+    width: int
+    height: int
+    origin_x: float
+    origin_y: float
+    pixel_width: float  # CRS units per pixel, positive
+    pixel_height: float  # negative for a north-up raster
+    bands: int
+    crs: str  # "EPSG:25833", or "" when the source names no authority code
+
+
+def read_source_grid(
     source: str,
-    bbox: Tuple[float, float, float, float],
-    out_path: str,
-    bbox_crs: Optional[str] = None,
-    creation_options: Optional[List[str]] = None,
-    tmp_dir: Optional[str] = None,
     gdal_config: Optional[List[str]] = None,
     run: Optional[Callable] = None,
     log: Optional[Callable[[str], None]] = None,
-) -> str:
-    """Clips `source` (a WMTS XML definition path from ensure_wmts_def,
-    or any other GDAL-openable raster source) to bbox
-    (xmin, ymin, xmax, ymax) and writes out_path. Returns out_path.
-
-    tmp_dir is where the (JPEG-pipeline-only) lossless scratch clip gets
-    written before its final RGB/JPEG-plus-mask split. Defaults to the
-    OS's own real temp directory (tempfile.gettempdir(), respecting
-    TMPDIR/TEMP/TMP), not the process's current working directory -
-    for a GUI application, the working directory is frequently
-    unrelated to any user data and not guaranteed writable. A caller
-    that already knows a guaranteed-writable location (e.g. the
-    destination file's own directory, since the user just chose it via
-    a save dialog) should pass that explicitly instead of relying on
-    this default.
-
-    bbox_crs names the CRS bbox's own coordinates are expressed in,
-    passed through as GDAL's own --bbox-crs flag: "If not specified, it
-    is assumed to be the CRS of the input dataset. [...] the bounds are
-    reprojected from the bbox-crs to the CRS of the input dataset" (gdal
-    raster clip docs). Passing it explicitly avoids relying on an
-    unstated assumption that the caller's bbox already exactly matches
-    whatever CRS GDAL itself derives for the WMTS dataset - an
-    axis-order or EPSG-string-format mismatch between this module's own
-    tilematrixset CRS parsing and GDAL's own derivation would otherwise
-    silently clip the wrong area, with no error raised at all. Omitting
-    bbox_crs is only correct for a caller that has already reprojected
-    into the exact CRS it knows the source uses.
-
-    JPEG can't carry a 4th (alpha) band - confirmed directly against the
-    real IGN server ("PHOTOMETRIC=YCBCR not supported on a 4-band
-    raster: only compatible of a 3-band (RGB) raster"). When
-    COMPRESS=JPEG is in the active creation-option set, a two-step
-    pipeline runs instead of a single clip: a lossless DEFLATE scratch
-    clip first, then a classic gdal_translate split (-b 1 -b 2 -b 3
-    -mask 4) into the final RGB/JPEG output, with alpha kept losslessly
-    as an internal mask band (GDAL_TIFF_INTERNAL_MASK). Any other
-    creation-option set (no JPEG) skips this and clips directly in one
-    step."""
-    check_gdal_version(run=run)
-    gdal_config = gdal_config or []
-    co = (
-        creation_options
-        if creation_options is not None
-        else DEFAULT_JPEG_CREATION_OPTIONS
+) -> SourceGrid:
+    """Asks gdalinfo for the size, position, bands and CRS of `source`."""
+    info = json.loads(
+        _run(["gdalinfo", "-json", *(gdal_config or []), source], run=run, log=log)
     )
-    xmin, ymin, xmax, ymax = bbox
-    uses_jpeg = any(kv.strip().upper() == "COMPRESS=JPEG" for kv in co)
-    bbox_crs_flags = [f"--bbox-crs={bbox_crs}"] if bbox_crs else []
-    resolved_tmp_dir = tmp_dir if tmp_dir is not None else tempfile.gettempdir()
+    transform = info["geoTransform"]
+    wkt = (info.get("coordinateSystem") or {}).get("wkt", "")
+    # the CRS's own identifier is the last one in the WKT
+    codes = re.findall(r'ID\["([A-Za-z]+)",\s*"?(\w+)"?\]\]\s*$', wkt)
+    return SourceGrid(
+        width=int(info["size"][0]),
+        height=int(info["size"][1]),
+        origin_x=transform[0],
+        origin_y=transform[3],
+        pixel_width=transform[1],
+        pixel_height=transform[5],
+        bands=len(info["bands"]),
+        crs=":".join(codes[-1]) if codes else "",
+    )
 
-    if uses_jpeg:
-        with tempfile.TemporaryDirectory(dir=resolved_tmp_dir) as tmp:
-            scratch = os.path.join(tmp, "_sigate_export_scratch.tif")
-            _run(
-                [
-                    "gdal",
-                    "raster",
-                    "clip",
-                    *gdal_config,
-                    f"--bbox={xmin},{ymin},{xmax},{ymax}",
-                    *bbox_crs_flags,
-                    "--co=COMPRESS=DEFLATE",
-                    "--co=TILED=YES",
-                    source,
-                    scratch,
-                    "--overwrite",
-                ],
-                run=run,
-                log=log,
+
+def transform_bbox(
+    bbox: Tuple[float, float, float, float],
+    from_crs: str,
+    to_crs: str,
+    run: Optional[Callable] = None,
+    log: Optional[Callable[[str], None]] = None,
+) -> Tuple[float, float, float, float]:
+    """The box that contains `bbox` once reprojected, following its edges and
+    not only its corners. Coordinates are x then y on both sides."""
+    xmin, ymin, xmax, ymax = bbox
+    steps = [i / 10 for i in range(11)]
+    points = []
+    for t in steps:
+        x, y = xmin + (xmax - xmin) * t, ymin + (ymax - ymin) * t
+        points += [(x, ymin), (x, ymax), (xmin, y), (xmax, y)]
+    out = _run(
+        ["gdaltransform", "-s_srs", from_crs, "-t_srs", to_crs],
+        run=run,
+        log=log,
+        stdin="".join(f"{x} {y}\n" for x, y in points),
+    )
+    moved = [
+        tuple(map(float, line.split()[:2])) for line in out.split("\n") if line.strip()
+    ]
+    xs, ys = [p[0] for p in moved], [p[1] for p in moved]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def pixel_window(
+    grid: SourceGrid, bbox: Tuple[float, float, float, float]
+) -> Tuple[int, int, int, int]:
+    """(x offset, y offset, width, height) of the whole source pixels that
+    cover `bbox` (in the source's CRS), cut to the source. Raises
+    ExportAreaError when they do not meet."""
+    xmin, ymin, xmax, ymax = bbox
+    height_of_a_pixel = abs(grid.pixel_height)
+    left = math.floor((xmin - grid.origin_x) / grid.pixel_width + 1e-6)
+    right = math.ceil((xmax - grid.origin_x) / grid.pixel_width - 1e-6)
+    top = math.floor((grid.origin_y - ymax) / height_of_a_pixel + 1e-6)
+    bottom = math.ceil((grid.origin_y - ymin) / height_of_a_pixel - 1e-6)
+    left, top = max(left, 0), max(top, 0)
+    right, bottom = min(right, grid.width), min(bottom, grid.height)
+    if right <= left or bottom <= top:
+        raise ExportAreaError(
+            "The current map view does not overlap the area this layer covers."
+        )
+    return left, top, right - left, bottom - top
+
+
+def tile_windows(
+    window: Tuple[int, int, int, int], tile_pixels: int = DEFAULT_TILE_PIXELS
+) -> List[Tuple[int, int, int, int, int, int]]:
+    """Cuts a pixel window into tiles of at most tile_pixels on a side, row by
+    row: (row, column, x offset, y offset, width, height)."""
+    left, top, width, height = window
+    out = []
+    for row, y in enumerate(range(0, height, tile_pixels)):
+        for column, x in enumerate(range(0, width, tile_pixels)):
+            out.append(
+                (
+                    row,
+                    column,
+                    left + x,
+                    top + y,
+                    min(tile_pixels, width - x),
+                    min(tile_pixels, height - y),
+                )
             )
-            translate_co = []
-            for kv in co:
-                translate_co += ["-co", kv]
+    return out
+
+
+def overview_levels(width: int, height: int) -> List[str]:
+    """2, 4, 8... until the smallest pyramid level is about 256 pixels."""
+    levels, factor = [], 2
+    while max(width, height) / factor > 256:
+        levels.append(str(factor))
+        factor *= 2
+    return levels
+
+
+@dataclass(frozen=True)
+class TileExport:
+    """What export_wmts_tiles wrote."""
+
+    vrt_path: str
+    tile_paths: Tuple[str, ...]
+    width: int  # pixels of the whole mosaic
+    height: int
+
+
+def tiles_folder(vrt_path: str) -> Path:
+    """Where the tiles of `vrt_path` go: area.vrt -> area_tiles/."""
+    vrt = Path(vrt_path)
+    return vrt.with_name(f"{vrt.stem}_tiles")
+
+
+def _vrt_sources(vrt: Path) -> List[Path]:
+    """The files an existing VRT is made of; [] if it cannot be read."""
+    try:
+        root = ET.parse(vrt).getroot()
+    except (OSError, ET.ParseError):
+        return []
+    found = []
+    for element in root.iter("SourceFilename"):
+        if element.text and element.text.strip():
+            path = Path(element.text.strip())
+            if element.get("relativeToVRT") == "1":
+                path = vrt.parent / path
+            found.append(path)
+    return found
+
+
+def export_wmts_tiles(
+    source: str,
+    bbox: Tuple[float, float, float, float],
+    vrt_path: str,
+    bbox_crs: Optional[str] = None,
+    tile_pixels: int = DEFAULT_TILE_PIXELS,
+    creation_options: Optional[List[str]] = None,
+    gdal_config: Optional[List[str]] = None,
+    progress: Optional[Callable[[int, int], None]] = None,
+    should_continue: Optional[Callable[[], bool]] = None,
+    run: Optional[Callable] = None,
+    log: Optional[Callable[[str], None]] = None,
+) -> TileExport:
+    """Writes the part of `source` (a WMTS definition from ensure_wmts_def, or
+    any raster GDAL can open) inside `bbox` as GeoTIFF tiles, with `vrt_path`
+    as the mosaic over them and its pyramids beside it.
+
+    bbox is (xmin, ymin, xmax, ymax) in bbox_crs (the source's own CRS when
+    not given). The pixels are the source's: the box is widened to whole
+    pixels and cut to what the source covers (ExportAreaError if they do not
+    meet). RGB(A) sources are JPEG-compressed with alpha as an internal mask;
+    other band layouts are written losslessly.
+
+    progress(done, total) is called after each tile. should_continue() is
+    asked before each tile; returning False raises ExportCancelled and keeps
+    nothing. A command already running is not interrupted."""
+    config = gdal_config or []
+    grid = read_source_grid(source, config, run=run, log=log)
+    if bbox_crs and grid.crs and bbox_crs.upper() != grid.crs.upper():
+        bbox = transform_bbox(bbox, bbox_crs, grid.crs, run=run, log=log)
+    windows = tile_windows(pixel_window(grid, bbox), tile_pixels)
+
+    if creation_options is None:
+        creation_options = (
+            DEFAULT_JPEG_CREATION_OPTIONS
+            if grid.bands in (3, 4)
+            else ["COMPRESS=DEFLATE", "TILED=YES"]
+        )
+    jpeg = any(o.strip().upper() == "COMPRESS=JPEG" for o in creation_options)
+    bands = ["-b", "1", "-b", "2", "-b", "3", "-mask", "4"] if grid.bands == 4 else []
+    options = [part for o in creation_options for part in ("-co", o)]
+
+    vrt = Path(vrt_path).absolute()
+    folder = tiles_folder(str(vrt))
+    vrt.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f".{vrt.stem}_", dir=str(vrt.parent)))
+    try:
+        names = []
+        for done, (row, column, x, y, width, height) in enumerate(windows):
+            if should_continue is not None and not should_continue():
+                raise ExportCancelled("the export was cancelled")
+            name = f"{vrt.stem}_r{row:03d}_c{column:03d}.tif"
             _run(
                 [
                     "gdal_translate",
-                    "-b",
-                    "1",
-                    "-b",
-                    "2",
-                    "-b",
-                    "3",
-                    "-mask",
-                    "4",
+                    *config,
+                    "-of",
+                    "GTiff",
+                    "-srcwin",
+                    str(x),
+                    str(y),
+                    str(width),
+                    str(height),
+                    *bands,
                     "--config",
                     "GDAL_TIFF_INTERNAL_MASK",
                     "YES",
-                    *translate_co,
-                    scratch,
-                    out_path,
+                    *options,
+                    source,
+                    str(work / name),
                 ],
                 run=run,
                 log=log,
             )
-    else:
-        co_flags = [f"--co={kv}" for kv in co]
+            names.append(name)
+            if progress is not None:
+                progress(done + 1, len(windows))
+
+        # Every tile is there: only now touch what an earlier export left.
+        previous = _vrt_sources(vrt)
+        folder.mkdir(exist_ok=True)
+        tiles = []
+        for name in names:
+            os.replace(work / name, folder / name)
+            tiles.append(folder / name)
+        for old in previous:
+            # tiles of the export being replaced that the new one does not use
+            if old.parent == folder and old not in tiles and old.is_file():
+                old.unlink()
+        for stale in (Path(f"{vrt}.ovr"), Path(f"{vrt}.ovr.msk")):
+            if stale.is_file():
+                stale.unlink()
+
+        listing = work / "tiles.txt"
+        listing.write_text("".join(f"{t}\n" for t in tiles), encoding="utf-8")
         _run(
-            [
-                "gdal",
-                "raster",
-                "clip",
-                *gdal_config,
-                f"--bbox={xmin},{ymin},{xmax},{ymax}",
-                *bbox_crs_flags,
-                *co_flags,
-                source,
-                out_path,
-                "--overwrite",
-            ],
+            ["gdalbuildvrt", "-overwrite", "-input_file_list", str(listing), str(vrt)],
             run=run,
             log=log,
         )
-    return out_path
+        width = sum(w[4] for w in windows if w[0] == 0)
+        height = sum(w[5] for w in windows if w[1] == 0)
+        levels = overview_levels(width, height)
+        if levels:
+            compression = (
+                [
+                    "COMPRESS_OVERVIEW",
+                    "JPEG",
+                    "--config",
+                    "PHOTOMETRIC_OVERVIEW",
+                    "YCBCR",
+                ]
+                if jpeg
+                else ["COMPRESS_OVERVIEW", "DEFLATE"]
+            )
+            _run(
+                [
+                    "gdaladdo",
+                    "-ro",
+                    "-r",
+                    "average",
+                    "--config",
+                    *compression,
+                    "--config",
+                    "GDAL_TIFF_INTERNAL_MASK",
+                    "YES",
+                    str(vrt),
+                    *levels,
+                ],
+                run=run,
+                log=log,
+            )
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return TileExport(str(vrt), tuple(str(t) for t in tiles), width, height)

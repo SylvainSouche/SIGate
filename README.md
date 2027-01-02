@@ -3,7 +3,7 @@
 A QGIS plugin that adds four new categories to QGIS's native **Data Source Manager** for browsing, searching, and downloading geospatial data directly from national mapping agencies — no separate browser tab, no manual download-then-import step.
 
 - **WFS** — browse feature types, filter with a real query builder, add to the map or download linked files.
-- **WM(T)S** — browse and add raster layers via QGIS's own native WMS/WMTS provider, or export a clipped GeoTIFF of the current map view directly from the source.
+- **WM(T)S** — browse and add raster layers via QGIS's own native WMS/WMTS provider, or export the current map view directly from the source as GeoTIFF tiles with a virtual raster and pyramids.
 - **Bulk Download** — browse Atom-style bulk-download catalogs, with automatic archive extraction (zip/tar/7z, including split multi-part 7z archives), mosaic building, and MD5 verification where a source provides a checksum.
 
 Currently configured: **France (IGN)**, **Switzerland (swisstopo)**, **Germany (BKG TopPlusOpen)**, the **Netherlands (PDOK)**, and **Austria (basemap.at)**. See [`docs/candidate_sources.md`](sigate/docs/candidate_sources.md) for further sources already researched but not yet added, and why.

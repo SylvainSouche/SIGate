@@ -20,7 +20,7 @@ def _make_task(**overrides):
         tilematrixset="PM",
         style=None,
         bbox=(1.0, 2.0, 3.0, 4.0),
-        out_path="/tmp/out.tif",
+        out_path="/tmp/out.vrt",
     )
     kwargs.update(overrides)
     return WmtsExportTask(**kwargs)
@@ -37,21 +37,23 @@ def test_run_calls_both_gateway_steps_in_order_and_returns_true_on_success(
         calls.append(("ensure_wmts_def", args, kwargs))
         return "source.xml"
 
-    def fake_clip_wmts_area(*args, **kwargs):
-        calls.append(("clip_wmts_area", args, kwargs))
-        return "/tmp/out.tif"
+    def fake_export_wmts_tiles(*args, **kwargs):
+        calls.append(("export_wmts_tiles", args, kwargs))
+        return None
 
     monkeypatch.setattr(
         task_module.wmts_export, "ensure_wmts_def", fake_ensure_wmts_def
     )
-    monkeypatch.setattr(task_module.wmts_export, "clip_wmts_area", fake_clip_wmts_area)
+    monkeypatch.setattr(
+        task_module.wmts_export, "export_wmts_tiles", fake_export_wmts_tiles
+    )
 
     task = _make_task()
     result = task.run()
 
     assert result is True
     assert task.exception is None
-    assert [c[0] for c in calls] == ["ensure_wmts_def", "clip_wmts_area"]
+    assert [c[0] for c in calls] == ["ensure_wmts_def", "export_wmts_tiles"]
     # clip_wmts_area must receive the *source* returned by ensure_wmts_def,
     # not the raw def_path - confirms the two steps are genuinely chained,
     # not just both called independently.
@@ -85,14 +87,16 @@ def test_run_threads_tilematrix_and_bbox_crs_through_to_the_real_calls(
         captured["tilematrix"] = tilematrix
         return "source.xml"
 
-    def fake_clip_wmts_area(source, bbox, out_path, bbox_crs=None, **kwargs):
+    def fake_export_wmts_tiles(source, bbox, vrt_path, bbox_crs=None, **kwargs):
         captured["bbox_crs"] = bbox_crs
-        return out_path
+        return None
 
     monkeypatch.setattr(
         task_module.wmts_export, "ensure_wmts_def", fake_ensure_wmts_def
     )
-    monkeypatch.setattr(task_module.wmts_export, "clip_wmts_area", fake_clip_wmts_area)
+    monkeypatch.setattr(
+        task_module.wmts_export, "export_wmts_tiles", fake_export_wmts_tiles
+    )
 
     task = _make_task(tilematrix="18", bbox_crs="EPSG:3857")
     task.run()
@@ -109,14 +113,14 @@ def test_run_returns_false_and_sets_exception_when_ensure_wmts_def_raises(
     def failing_ensure_wmts_def(*args, **kwargs):
         raise RuntimeError("gdal_translate failed")
 
-    def clip_should_not_be_called(*args, **kwargs):
+    def export_should_not_be_called(*args, **kwargs):
         raise AssertionError("must not clip if the definition step failed")
 
     monkeypatch.setattr(
         task_module.wmts_export, "ensure_wmts_def", failing_ensure_wmts_def
     )
     monkeypatch.setattr(
-        task_module.wmts_export, "clip_wmts_area", clip_should_not_be_called
+        task_module.wmts_export, "export_wmts_tiles", export_should_not_be_called
     )
 
     task = _make_task()
@@ -136,17 +140,17 @@ def test_run_returns_false_and_sets_exception_when_clip_wmts_area_raises(
         task_module.wmts_export, "ensure_wmts_def", lambda *a, **k: "source.xml"
     )
 
-    def failing_clip(*args, **kwargs):
-        raise RuntimeError("gdal raster clip failed")
+    def failing_export(*args, **kwargs):
+        raise RuntimeError("gdal_translate failed on a tile")
 
-    monkeypatch.setattr(task_module.wmts_export, "clip_wmts_area", failing_clip)
+    monkeypatch.setattr(task_module.wmts_export, "export_wmts_tiles", failing_export)
 
     task = _make_task()
     result = task.run()
 
     assert result is False
     assert isinstance(task.exception, RuntimeError)
-    assert "gdal raster clip failed" in str(task.exception)
+    assert "failed on a tile" in str(task.exception)
 
 
 def test_run_skips_the_clip_step_when_cancelled_between_the_two_steps(
@@ -165,20 +169,21 @@ def test_run_skips_the_clip_step_when_cancelled_between_the_two_steps(
         task.cancel()  # simulates cancellation arriving during step 1
         return "source.xml"
 
-    def clip_should_not_be_called(*args, **kwargs):
+    def export_should_not_be_called(*args, **kwargs):
         raise AssertionError("must not start the clip step once cancelled")
 
     monkeypatch.setattr(
         task_module.wmts_export, "ensure_wmts_def", fake_ensure_wmts_def
     )
     monkeypatch.setattr(
-        task_module.wmts_export, "clip_wmts_area", clip_should_not_be_called
+        task_module.wmts_export, "export_wmts_tiles", export_should_not_be_called
     )
 
     result = task.run()
 
     assert result is False
     assert task.exception is None  # a clean cancellation, not an error
+    assert task.stopped
 
 
 def test_log_emits_the_log_message_signal(qgis_app):
@@ -199,3 +204,25 @@ def test_finished_emits_finished_export_regardless_of_result(qgis_app):
     task.finished(False)  # even on failure, the signal must still fire
 
     assert captured == [True]
+
+
+def test_cancelling_between_tiles_is_a_clean_stop(qgis_app, monkeypatch):
+    import sigate.ui.wmts_export_task as task_module
+
+    task = _make_task()
+    seen = []
+    task.progressed.connect(lambda done, total: seen.append((done, total)))
+
+    def export(source, bbox, vrt_path, progress=None, should_continue=None, **kwargs):
+        progress(1, 4)
+        task.cancel()
+        assert should_continue() is False
+        raise task_module.wmts_export.ExportCancelled("stop")
+
+    monkeypatch.setattr(
+        task_module.wmts_export, "ensure_wmts_def", lambda *a, **k: "d.xml"
+    )
+    monkeypatch.setattr(task_module.wmts_export, "export_wmts_tiles", export)
+
+    assert task.run() is False
+    assert task.stopped and task.exception is None and seen == [(1, 4)]

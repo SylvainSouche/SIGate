@@ -20,7 +20,15 @@ Connections you add are stored in your QGIS profile and persist across sessions.
 
 The simplest of the three tabs. It shows a short list of pre-configured, known-working WMS/WMTS layers. Select one, click **Add to map**, and QGIS's own native WMS/WMTS handling takes over from there — panning, zooming, and rendering all work exactly as they would for any layer you'd added through QGIS's built-in "Add WMS/WMTS Layer" dialog. SIGate's role here is purely to save you from having to already know the right layer name, tile matrix set, and style — details that are easy to get wrong by hand (an incorrect combination produces a "missing TileMatrixSetLink and/or Style" error from QGIS itself, not a helpful message).
 
-There's no download step here — the imagery streams live from the server each time you view it, same as any WMS/WMTS layer. If you need an actual standalone file instead (e.g. to share, or use offline), **Export clipped area as GeoTIFF** materializes one via GDAL's own command-line tools — this needs GDAL 3.11 or newer on your system PATH specifically for this one feature (`gdal raster clip` is a fairly new subcommand); SIGate checks this up front and tells you clearly if your GDAL is too old, rather than failing partway through with a cryptic error.
+There's no download step here — the imagery streams live from the server each time you view it, same as any WMS/WMTS layer. If you need files instead (to share, or to use offline), **Export clipped area as GeoTIFF tiles** writes the current map view to disk using GDAL's own command-line tools (`gdal_translate`, `gdalinfo`, `gdaltransform`, `gdalbuildvrt`, `gdaladdo`, which must be on your PATH and able to read WMTS). It is offered for tiled (WMTS) layers only, not for plain WMS.
+
+You choose a name ending in `.vrt`. For `area.vrt` you get:
+
+- `area.vrt` — the mosaic: **open this one** (it is added to the project for you);
+- `area.vrt.ovr` — its pyramids, so it stays quick when zoomed out;
+- `area_tiles/` — the GeoTIFF tiles, at most 4096 × 4096 pixels each (`area_r000_c000.tif`, ...).
+
+Keep the three together; the VRT refers to the tiles by relative path, so you can move or copy the set as a whole. The tiles hold the server's own pixels (nothing is resampled), JPEG-compressed with the transparency kept as a mask. The progress bar counts tiles. **Cancel** stops after the tile being written, and nothing of a cancelled or failed export is kept; an earlier export of the same name is replaced only once every new tile is there.
 
 **Currently available**: IGN's high-resolution (10cm) Lambert-93 orthophoto layer. IGN's other WMTS endpoint (SCAN25 topographic maps) requires an API key and isn't yet offered through this tab — see "Current limitations" below. Also available as a connection here: **Gefahrenkarten (geodienste.ch, Switzerland)** — Swiss avalanche/flood/landslide/rockfall hazard-zone layers, added directly in response to a question about avalanche zone data specifically (see the Bulk Download section below for the fuller picture on what is and isn't available for avalanches).
 

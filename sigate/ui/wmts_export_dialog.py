@@ -1,13 +1,11 @@
 """
-ui.wmts_export_dialog - a modal "Exporting..." popup for the WM(T)S
-tab's clip-to-GeoTIFF export, backed by ui.wmts_export_task's
-WmtsExportTask running the actual GDAL commands in the background.
+ui.wmts_export_dialog - a modal "Exporting..." popup for the WM(T)S tab's
+export of the map area as GeoTIFF tiles, backed by ui.wmts_export_task's
+WmtsExportTask running the GDAL commands in the background.
 
-Deliberately simpler than ui.download_progress_dialog's two bars: GDAL's
-CLI tools don't expose per-byte progress the way a streamed HTTP
-download does, so this shows a single indeterminate/marquee bar plus a
-status label naming whichever command last started, rather than a
-fabricated percentage.
+The bar counts tiles. Until the first one is written the number is not known,
+so it starts as an indeterminate bar, with a status line naming the command
+running.
 """
 
 from typing import Optional, Tuple
@@ -31,7 +29,7 @@ class WmtsExportDialog(QDialog):
         constructor - see that class for the full set of required
         keyword arguments (def_path, caps_url, gdal_config,
         max_connections, layer, tilematrixset, style, bbox, out_path,
-        and the optional bbox_crs/creation_options/tmp_dir)."""
+        and the optional bbox_crs/creation_options)."""
         super().__init__(parent)
         self.setWindowTitle(self.tr("Exporting clipped area"))
         self.setModal(True)
@@ -46,7 +44,7 @@ class WmtsExportDialog(QDialog):
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
         self.progress_bar = QProgressBar(self)
-        self.progress_bar.setRange(0, 0)  # indeterminate - see module docstring
+        self.progress_bar.setRange(0, 0)  # indeterminate until the first tile
         layout.addWidget(self.progress_bar)
 
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel, self)
@@ -56,6 +54,7 @@ class WmtsExportDialog(QDialog):
 
         self._task = WmtsExportTask(**task_kwargs)
         self._task.logMessage.connect(self.status_label.setText)
+        self._task.progressed.connect(self._on_progress)
         self._task.finishedExport.connect(self._on_finished)
 
     def start(self) -> None:
@@ -64,8 +63,13 @@ class WmtsExportDialog(QDialog):
         signals first if needed."""
         QgsApplication.taskManager().addTask(self._task)
 
+    def _on_progress(self, done: int, total: int) -> None:
+        self.progress_bar.setRange(0, total)
+        self.progress_bar.setValue(done)
+        self.progress_bar.setFormat(self.tr("%v of %m tiles"))
+
     def _on_finished(self) -> None:
-        self.succeeded = self._task.exception is None
+        self.succeeded = self._task.exception is None and not self._task.stopped
         self.exception = self._task.exception
         self.accept()
 
@@ -74,8 +78,8 @@ class WmtsExportDialog(QDialog):
         self._cancel_button.setEnabled(False)
         self.status_label.setText(
             self.tr(
-                "Cancelling - a GDAL command already in progress will still "
-                "run to completion; nothing further will start after it."
+                "Cancelling - the command running now is finished first, then "
+                "nothing of this export is kept."
             )
         )
         self._task.cancel()
