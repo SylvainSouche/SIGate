@@ -540,7 +540,15 @@ Needs a real QGIS, real network and GDAL on PATH with the WMS/WMTS driver.
 
 4. Select a plain WMS layer and click the export button. **Expected**: the message that the export needs a tiled layer.
 
-5. Break the access (disconnect the network) and export. **Expected**: the warning carries GDAL's own error text, and the Log Messages panel (SIGate) shows the commands run.
+5. With a Svalbard or other high-latitude layer, set **Export CRS** to `EPSG:3413`, export, and also `EPSG:4326` under another name.
+
+**Expected**: each `.vrt` reports the chosen CRS and overlays the live layer exactly (toggle it to compare); the area outside the layer is transparent; the longitude/latitude export is as detailed north-south as the direct one.
+
+6. Set **Export CRS** back to *Same as the layer* and export.
+
+**Expected**: no `gdalwarp` command in the Log Messages panel.
+
+7. Break the access (disconnect the network) and export. **Expected**: the warning carries GDAL's own error text, and the Log Messages panel (SIGate) shows the commands run.
 
 ---
 

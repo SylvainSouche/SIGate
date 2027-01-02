@@ -291,11 +291,18 @@ class FakeGdal:
     writes the files gdal_translate and gdalbuildvrt would."""
 
     def __init__(
-        self, width=10000, height=9000, bands=4, epsg="25833", fail_on_tile=None
+        self,
+        width=10000,
+        height=9000,
+        bands=4,
+        epsg="25833",
+        fail_on_tile=None,
+        scale=(1, 1),
     ):
         self.width, self.height, self.bands, self.epsg = width, height, bands, epsg
-        self.fail_on_tile = fail_on_tile
+        self.fail_on_tile, self.scale = fail_on_tile, scale
         self.commands, self.tiles_written = [], 0
+        self.warped = None  # (width, height) of the reprojected grid, once asked
 
     def __call__(self, cmd, **kwargs):
         self.commands.append(cmd)
@@ -307,16 +314,25 @@ class FakeGdal:
                 % self.epsg
             )
             info = {
-                "size": [self.width, self.height],
+                "size": list(self.warped or (self.width, self.height)),
                 "geoTransform": [1000.0, 10.0, 0.0, 100000.0, 0.0, -10.0],
                 "bands": [{}] * self.bands,
                 "coordinateSystem": {"wkt": wkt},
             }
             return SimpleNamespace(stdout=json.dumps(info).encode())
         if tool == "gdaltransform":
-            # "reprojection": shift by a thousand units
+            # "reprojection": a scale per axis and a shift, undone on the way
+            # back (an identity scale is shifted both ways)
+            sx, sy = self.scale
+            back = cmd[-1] == f"EPSG:{self.epsg}" and self.scale != (1, 1)
+
+            def move(x, y):
+                if back:
+                    return (x - 1000) / sx, (y - 1000) / sy
+                return x * sx + 1000, y * sy + 1000
+
             moved = [
-                "%s %s 0" % (float(x) + 1000, float(y) + 1000)
+                "%r %r 0" % move(float(x), float(y))
                 for x, y in (
                     line.split()
                     for line in kwargs["input"].decode().split("\n")
@@ -324,6 +340,14 @@ class FakeGdal:
                 )
             ]
             return SimpleNamespace(stdout=("\n".join(moved) + "\n").encode())
+        if tool == "gdalwarp":
+            te, tr = cmd.index("-te"), cmd.index("-tr")
+            xmin, ymin, xmax, ymax = (float(v) for v in cmd[te + 1 : te + 5])
+            self.warped = (
+                round((xmax - xmin) / float(cmd[tr + 1])),
+                round((ymax - ymin) / float(cmd[tr + 2])),
+            )
+            Path(cmd[-1]).write_bytes(b"warped")
         if tool == "gdal_translate":
             self.tiles_written += 1
             if self.tiles_written == self.fail_on_tile:
@@ -464,3 +488,67 @@ def test_a_smaller_export_of_the_same_name_removes_only_its_own_old_tiles(tmp_pa
         "area_r000_c000.tif",
         "mine.tif",
     ]
+
+
+# ------------------------------------------------- another output CRS
+
+
+def test_another_crs_is_warped_once_and_then_tiled(tmp_path):
+    gdal = FakeGdal(scale=(0.001, 0.0002))  # x and y stretch differently
+    # the box in the output CRS, as the tab gives it: 500 by 400 source pixels
+    result = export(
+        tmp_path,
+        gdal,
+        bbox=(1001.0, 1010.0, 1006.0, 1010.8),
+        bbox_crs="EPSG:4326",
+        dst_crs="EPSG:4326",
+    )
+    warp = gdal.ran("gdalwarp")
+    assert len(warp) == 1
+    command = warp[0]
+    assert command[command.index("-t_srs") + 1] == "EPSG:4326"
+    te = command.index("-te")
+    assert command[te + 1 : te + 5] == ["1001.0", "1010.0", "1006.0", "1010.8"]
+    # one source pixel of 10 units, stretched by each axis's own factor
+    tr = command.index("-tr")
+    assert (float(command[tr + 1]), float(command[tr + 2])) == pytest.approx(
+        (0.01, 0.002)
+    )
+    assert "-dstalpha" not in command  # the source already has alpha
+    # tiles are cut from the reprojected grid, not from the source
+    assert (result.width, result.height) == (500, 400)
+    assert gdal.ran("gdal_translate")[0][-2].endswith("reprojected.vrt")
+
+
+def test_the_sources_own_crs_needs_no_warp(tmp_path):
+    gdal = FakeGdal(width=100, height=100)
+    export(tmp_path, gdal, dst_crs="epsg:25833")
+    assert not gdal.ran("gdalwarp")
+
+
+def test_rgb_without_alpha_gets_one_when_reprojected(tmp_path):
+    gdal = FakeGdal(bands=3)
+    export(tmp_path, gdal, bbox=(1000, 10000, 2000, 11000), dst_crs="EPSG:3413")
+    assert "-dstalpha" in gdal.ran("gdalwarp")[0]
+
+
+def test_a_crs_that_stretches_the_area_without_bound_is_refused(tmp_path):
+    class Stretching(FakeGdal):
+        def __call__(self, cmd, **kwargs):
+            answer = super().__call__(cmd, **kwargs)
+            if cmd[0] == "gdaltransform" and len(kwargs["input"].split(b"\n")) > 10:
+                # the box explodes while one pixel at the centre stays small
+                return SimpleNamespace(stdout=b"0 0 0\n1e12 1e12 0\n" * 22)
+            return answer
+
+    with pytest.raises(wmts_export.ExportAreaError, match="distorts"):
+        export(tmp_path, Stretching(), dst_crs="EPSG:3413")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_point_with_no_position_in_the_crs_is_refused():
+    def run(cmd, **kwargs):
+        return SimpleNamespace(stdout=b"transformation failed.\n" * 44)
+
+    with pytest.raises(wmts_export.ExportAreaError, match="cannot be expressed"):
+        wmts_export.transform_bbox((0, 0, 1, 1), "EPSG:4326", "EPSG:32601", run=run)

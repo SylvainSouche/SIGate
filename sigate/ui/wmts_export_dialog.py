@@ -29,7 +29,7 @@ class WmtsExportDialog(QDialog):
         constructor - see that class for the full set of required
         keyword arguments (def_path, caps_url, gdal_config,
         max_connections, layer, tilematrixset, style, bbox, out_path,
-        and the optional bbox_crs/creation_options)."""
+        and the optional bbox_crs/dst_crs/creation_options)."""
         super().__init__(parent)
         self.setWindowTitle(self.tr("Exporting clipped area"))
         self.setModal(True)

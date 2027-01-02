@@ -36,7 +36,7 @@ chunked download - see ui.wmts_export_task's own docstring.
 from pathlib import Path
 from typing import Optional
 
-from qgis.gui import QgsAbstractDataSourceWidget
+from qgis.gui import QgsAbstractDataSourceWidget, QgsProjectionSelectionWidget
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
     QFileDialog,
@@ -50,7 +50,12 @@ from qgis.PyQt.QtWidgets import (
     QVBoxLayout,
 )
 
-from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject
+from qgis.core import (
+    Qgis,
+    QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform,
+    QgsProject,
+)
 from qgis.utils import iface
 
 from sigate.download import pipeline
@@ -164,6 +169,15 @@ class LayerChoice:
         return self.session.layer_source(
             self.layer, authcfg=self.authcfg_id, crs_validator=self._crs_ok
         ).uri
+
+
+def gdal_crs(crs) -> str:
+    """How to name a QGIS CRS to GDAL: its authority code when GDAL knows that
+    authority, else its full WKT (a custom CRS of this QGIS profile)."""
+    authid = crs.authid()
+    if authid.split(":")[0].upper() in ("EPSG", "ESRI", "IGNF", "OGC"):
+        return authid
+    return crs.toWkt(Qgis.CrsWktVariant.Preferred)
 
 
 def provision_authcfg(source, gateway_config, authcfg_provisioner=None, errors=None):
@@ -347,6 +361,18 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
         self.add_button.clicked.connect(self._on_add_clicked)
         layout.addWidget(self.add_button)
 
+        crs_row = QHBoxLayout()
+        crs_row.addWidget(QLabel(self.tr("Export CRS:")))
+        # the CRS the exported tiles are written in; not set = the layer's own
+        self.export_crs = QgsProjectionSelectionWidget(self)
+        self.export_crs.setOptionVisible(
+            QgsProjectionSelectionWidget.CrsOption.CrsNotSet, True
+        )
+        self.export_crs.setNotSetText(self.tr("Same as the layer (no reprojection)"))
+        self.export_crs.setCrs(QgsCoordinateReferenceSystem())
+        crs_row.addWidget(self.export_crs, 1)
+        layout.addLayout(crs_row)
+
         self.export_button = QPushButton(
             self.tr("Export clipped area as GeoTIFF tiles..."), self
         )
@@ -509,6 +535,36 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
         # module's own docstring for exactly why that distinction
         # matters here.
 
+        # A chosen output CRS: the area written is the map view expressed in
+        # it, taken straight from the canvas (going through the layer's CRS
+        # first would widen it twice). The size estimates below stay in the
+        # layer's CRS, whose resolutions they use.
+        export_bbox, export_bbox_crs, dst_crs = bbox, crs, None
+        chosen = self.export_crs.crs()
+        if chosen.isValid() and chosen != target_crs:
+            dst_crs = gdal_crs(chosen)
+            try:
+                rect = QgsCoordinateTransform(
+                    source_crs, chosen, QgsProject.instance()
+                ).transformBoundingBox(canvas.extent())
+            except Exception as e:
+                QMessageBox.warning(
+                    self,
+                    self.tr("Could not reproject the current view"),
+                    self.tr(
+                        "The current map view could not be reprojected into "
+                        "the export CRS ({}): {}"
+                    ).format(chosen.authid(), e),
+                )
+                return
+            export_bbox = (
+                rect.xMinimum(),
+                rect.yMinimum(),
+                rect.xMaximum(),
+                rect.yMaximum(),
+            )
+            export_bbox_crs = dst_crs
+
         # When a layer's tilematrixset declares more than one real zoom
         # level, let the user pick one directly - each shown with its
         # own estimated size for the current view - rather than only
@@ -598,8 +654,9 @@ class WmtsWmsSourceSelectWidget(QgsAbstractDataSourceWidget):
             layer=choice.layer_info.identifier,
             tilematrixset=tilematrixset_id or "",
             style=choice.layer_info.default_style,
-            bbox=bbox,
-            bbox_crs=crs,
+            bbox=export_bbox,
+            bbox_crs=export_bbox_crs,
+            dst_crs=dst_crs,
             tilematrix=chosen_tilematrix,
             out_path=out_path,
         )

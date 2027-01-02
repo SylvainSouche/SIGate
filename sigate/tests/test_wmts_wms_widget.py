@@ -605,6 +605,7 @@ def test_export_reprojects_canvas_extent_and_calls_run_modal(qgis_app, monkeypat
     assert captured["out_path"] == "/tmp/out.vrt"
     assert captured["bbox_crs"] == "EPSG:3857"
     assert "tmp_dir" not in captured
+    assert captured["dst_crs"] is None  # no export CRS chosen: nothing reprojected
     assert Path(captured["def_path"]).parent == Path(
         "/tmp"
     )  # regression: was the QGIS profile settings dir, flagged as unacceptable
@@ -1115,3 +1116,74 @@ def test_a_failed_listing_says_why_in_the_status_line(qgis_app):
     assert widget.choices == []
     assert "timed out" in widget.status_label.text()
     assert "0 layer" not in widget.status_label.text()
+
+
+def _export_with_crs(qgis_app, monkeypatch, authid):
+    from qgis.core import QgsCoordinateReferenceSystem
+    from qgis.PyQt.QtWidgets import QFileDialog
+
+    import sigate.ui.wmts_wms_widget as widget_module
+
+    extent = _install_fake_canvas_matching_layer_crs(monkeypatch, qgis_app)
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        staticmethod(lambda *a, **k: ("/tmp/out.vrt", "VRT (*.vrt)")),
+    )
+    captured = {}
+    monkeypatch.setattr(
+        widget_module,
+        "run_modal",
+        lambda parent, **k: captured.update(k) or (True, None, False),
+    )
+    widget = _make_widget(qgis_app, fetch=lambda url: _multi_layer_capabilities_xml())
+    widget.list_widget.setCurrentRow(0)  # a Web Mercator layer
+    widget.export_crs.setCrs(QgsCoordinateReferenceSystem(authid))
+    widget._on_export_clicked()
+    return captured, extent
+
+
+def test_a_chosen_export_crs_gets_the_view_expressed_in_it(qgis_app, monkeypatch):
+    from qgis.core import (
+        QgsCoordinateReferenceSystem,
+        QgsCoordinateTransform,
+        QgsProject,
+    )
+
+    captured, extent = _export_with_crs(qgis_app, monkeypatch, "EPSG:4326")
+    expected = QgsCoordinateTransform(
+        QgsCoordinateReferenceSystem("EPSG:3857"),
+        QgsCoordinateReferenceSystem("EPSG:4326"),
+        QgsProject.instance(),
+    ).transformBoundingBox(extent)
+    assert captured["dst_crs"] == captured["bbox_crs"] == "EPSG:4326"
+    assert captured["bbox"] == pytest.approx(
+        (
+            expected.xMinimum(),
+            expected.yMinimum(),
+            expected.xMaximum(),
+            expected.yMaximum(),
+        )
+    )
+
+
+def test_choosing_the_layers_own_crs_reprojects_nothing(qgis_app, monkeypatch):
+    captured, _extent = _export_with_crs(qgis_app, monkeypatch, "EPSG:3857")
+    assert captured["dst_crs"] is None and captured["bbox_crs"] == "EPSG:3857"
+
+
+def test_the_export_crs_starts_unset(qgis_app):
+    widget = _make_widget(qgis_app, fetch=lambda url: _multi_layer_capabilities_xml())
+    assert not widget.export_crs.crs().isValid()
+
+
+def test_a_custom_crs_is_named_to_gdal_by_its_wkt(qgis_app):
+    from qgis.core import QgsCoordinateReferenceSystem
+
+    from sigate.ui.wmts_wms_widget import gdal_crs
+
+    assert gdal_crs(QgsCoordinateReferenceSystem("EPSG:3413")) == "EPSG:3413"
+    custom = QgsCoordinateReferenceSystem.fromProj(
+        "+proj=tmerc +lat_0=78 +lon_0=16 +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m"
+    )
+    assert gdal_crs(custom).startswith("PROJCRS[")

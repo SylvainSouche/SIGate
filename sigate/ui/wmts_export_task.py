@@ -40,6 +40,7 @@ class WmtsExportTask(QgsTask):
         bbox_crs: Optional[str] = None,
         tilematrix: Optional[str] = None,
         creation_options: Optional[List[str]] = None,
+        dst_crs: Optional[str] = None,
     ) -> None:
         super().__init__("SIGate WMTS export", QgsTask.Flag.CanCancel)
         self._def_path = def_path
@@ -54,6 +55,7 @@ class WmtsExportTask(QgsTask):
         self._tilematrix = tilematrix
         self._out_path = out_path
         self._creation_options = creation_options
+        self._dst_crs = dst_crs
         self.exception: Optional[Exception] = None
         self.stopped = False  # cancelled before the export was complete
         self.result: Optional[wmts_export.TileExport] = None
@@ -85,6 +87,7 @@ class WmtsExportTask(QgsTask):
                 self._bbox,
                 self._out_path,
                 bbox_crs=self._bbox_crs,
+                dst_crs=self._dst_crs,
                 creation_options=self._creation_options,
                 gdal_config=self._gdal_config,
                 progress=self.progressed.emit,

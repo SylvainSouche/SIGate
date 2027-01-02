@@ -11,14 +11,15 @@ What an export leaves on disk, for an output called area.vrt:
     area.vrt.ovr        its pyramids (overviews)
     area_tiles/         area_r000_c000.tif, area_r000_c001.tif, ...
 
-Each tile is an exact window of the source's own pixel grid (nothing is
-resampled), at most DEFAULT_TILE_PIXELS on a side, JPEG-compressed, with the
+Each tile is an exact window of one pixel grid - the source's own (nothing is
+resampled) or, when another output CRS is asked for, a reprojected grid
+described by gdalwarp as a virtual raster - at most DEFAULT_TILE_PIXELS on a side, JPEG-compressed, with the
 source's transparency kept as an internal mask. Tiles are written to a
 temporary folder and moved into place only when all of them succeeded, so a
 failed or cancelled export leaves an earlier one of the same name intact.
 
 Shells out to GDAL's CLI tools (gdalinfo, gdaltransform, gdal_translate,
-gdalbuildvrt, gdaladdo) rather than the same logic through QGIS's bundled
+gdalbuildvrt, gdaladdo, and gdalwarp for another output CRS) rather than the same logic through QGIS's bundled
 GDAL Python bindings (osgeo.gdal): the tools' own flags and connection
 strings already cover everything needed, and they are what this module's
 tests stand in for.
@@ -49,6 +50,9 @@ DEFAULT_JPEG_CREATION_OPTIONS = [
 
 # The longest side of one exported tile, in pixels.
 DEFAULT_TILE_PIXELS = 4096
+# A reprojected export may not hold more than this many times the pixels of the
+# same area in the source (a CRS far from its domain stretches without bound).
+MAX_STRETCH = 25
 # A single GDAL command (one tile, one VRT, one pyramid build) may not run
 # longer than this many seconds.
 GDAL_TIMEOUT = 1800
@@ -280,6 +284,7 @@ class SourceGrid:
     pixel_height: float  # negative for a north-up raster
     bands: int
     crs: str  # "EPSG:25833", or "" when the source names no authority code
+    wkt: str = ""  # the CRS in full, for GDAL when there is no code
 
 
 def read_source_grid(
@@ -305,6 +310,7 @@ def read_source_grid(
         pixel_height=transform[5],
         bands=len(info["bands"]),
         crs=":".join(codes[-1]) if codes else "",
+        wkt=wkt,
     )
 
 
@@ -323,17 +329,70 @@ def transform_bbox(
     for t in steps:
         x, y = xmin + (xmax - xmin) * t, ymin + (ymax - ymin) * t
         points += [(x, ymin), (x, ymax), (xmin, y), (xmax, y)]
+    moved = _transform_points(points, from_crs, to_crs, run=run, log=log)
+    xs, ys = [p[0] for p in moved], [p[1] for p in moved]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def _transform_points(
+    points: List[Tuple[float, float]],
+    from_crs: str,
+    to_crs: str,
+    run: Optional[Callable] = None,
+    log: Optional[Callable[[str], None]] = None,
+) -> List[Tuple[float, float]]:
+    """gdaltransform on a list of (x, y); ExportAreaError when a point has no
+    position in the other CRS."""
     out = _run(
         ["gdaltransform", "-s_srs", from_crs, "-t_srs", to_crs],
         run=run,
         log=log,
         stdin="".join(f"{x} {y}\n" for x, y in points),
     )
-    moved = [
-        tuple(map(float, line.split()[:2])) for line in out.split("\n") if line.strip()
-    ]
-    xs, ys = [p[0] for p in moved], [p[1] for p in moved]
-    return (min(xs), min(ys), max(xs), max(ys))
+    moved = []
+    for line in out.split("\n"):
+        parts = line.split()
+        if not parts:
+            continue
+        try:
+            point = (float(parts[0]), float(parts[1]))
+        except (ValueError, IndexError):
+            point = (math.inf, math.inf)
+        moved.append(point)
+    if len(moved) != len(points) or not all(
+        math.isfinite(v) for point in moved for v in point
+    ):
+        raise ExportAreaError(
+            f"The area cannot be expressed in the CRS {to_crs[:60]}: choose another one."
+        )
+    return moved
+
+
+def pixel_size_in(
+    grid: SourceGrid,
+    window: Tuple[int, int, int, int],
+    dst_crs: str,
+    run: Optional[Callable] = None,
+    log: Optional[Callable[[str], None]] = None,
+) -> Tuple[float, float]:
+    """The output pixel size (x, y), in dst_crs units, that keeps the source's
+    detail at the middle of `window`: how far one source pixel reaches along
+    each axis of the output. The two differ where the output CRS stretches one
+    axis (degrees near a pole), and are equal under a plain rotation."""
+    left, top, width, height = window
+    x = grid.origin_x + (left + width / 2) * grid.pixel_width
+    y = grid.origin_y + (top + height / 2) * grid.pixel_height
+    centre, east, south = _transform_points(
+        [(x, y), (x + grid.pixel_width, y), (x, y + grid.pixel_height)],
+        grid.crs or grid.wkt,
+        dst_crs,
+        run=run,
+        log=log,
+    )
+    return (
+        math.hypot(east[0] - centre[0], south[0] - centre[0]),
+        math.hypot(east[1] - centre[1], south[1] - centre[1]),
+    )
 
 
 def pixel_window(
@@ -432,15 +491,25 @@ def export_wmts_tiles(
     should_continue: Optional[Callable[[], bool]] = None,
     run: Optional[Callable] = None,
     log: Optional[Callable[[str], None]] = None,
+    dst_crs: Optional[str] = None,
 ) -> TileExport:
     """Writes the part of `source` (a WMTS definition from ensure_wmts_def, or
     any raster GDAL can open) inside `bbox` as GeoTIFF tiles, with `vrt_path`
     as the mosaic over them and its pyramids beside it.
 
     bbox is (xmin, ymin, xmax, ymax) in bbox_crs (the source's own CRS when
-    not given). The pixels are the source's: the box is widened to whole
-    pixels and cut to what the source covers (ExportAreaError if they do not
-    meet). RGB(A) sources are JPEG-compressed with alpha as an internal mask;
+    not given). Without dst_crs (or when it is the source's own) the pixels
+    are the source's: the box is widened to whole pixels and cut to what the
+    source covers (ExportAreaError if they do not meet).
+
+    With another dst_crs (an authority code such as "EPSG:3413", or a WKT
+    string) the tiles and the mosaic are in that CRS: the box expressed in it
+    is covered, the pixels are sized on each axis to keep the source's detail at
+    the middle of the area (see pixel_size_in), and resampled bilinearly; what the source does not
+    cover is transparent. ExportAreaError when the area has no position in that
+    CRS or it distorts the area beyond reason.
+
+    RGB(A) sources are JPEG-compressed with alpha as an internal mask;
     other band layouts are written losslessly.
 
     progress(done, total) is called after each tile. should_continue() is
@@ -448,9 +517,30 @@ def export_wmts_tiles(
     nothing. A command already running is not interrupted."""
     config = gdal_config or []
     grid = read_source_grid(source, config, run=run, log=log)
+    source_crs = grid.crs or grid.wkt
+    reproject = bool(dst_crs) and dst_crs.upper() != grid.crs.upper()
+    in_source = bbox
     if bbox_crs and grid.crs and bbox_crs.upper() != grid.crs.upper():
-        bbox = transform_bbox(bbox, bbox_crs, grid.crs, run=run, log=log)
-    windows = tile_windows(pixel_window(grid, bbox), tile_pixels)
+        in_source = transform_bbox(bbox, bbox_crs, source_crs, run=run, log=log)
+    window = pixel_window(grid, in_source)
+
+    warp = None
+    if reproject:
+        if bbox_crs and bbox_crs.upper() == dst_crs.upper():
+            target = bbox
+        else:
+            target = transform_bbox(
+                bbox, bbox_crs or source_crs, dst_crs, run=run, log=log
+            )
+        size = pixel_size_in(grid, window, dst_crs, run=run, log=log)
+        if min(size) <= 0 or (target[2] - target[0]) / size[0] * (
+            target[3] - target[1]
+        ) / size[1] > MAX_STRETCH * max(window[2] * window[3], 1):
+            raise ExportAreaError(
+                "This CRS distorts the area too much to export: choose one meant "
+                "for the place shown."
+            )
+        warp = (target, size)
 
     if creation_options is None:
         creation_options = (
@@ -459,7 +549,6 @@ def export_wmts_tiles(
             else ["COMPRESS=DEFLATE", "TILED=YES"]
         )
     jpeg = any(o.strip().upper() == "COMPRESS=JPEG" for o in creation_options)
-    bands = ["-b", "1", "-b", "2", "-b", "3", "-mask", "4"] if grid.bands == 4 else []
     options = [part for o in creation_options for part in ("-co", o)]
 
     vrt = Path(vrt_path).absolute()
@@ -467,6 +556,39 @@ def export_wmts_tiles(
     vrt.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=f".{vrt.stem}_", dir=str(vrt.parent)))
     try:
+        if warp is not None:
+            target, size = warp
+            warped = str(work / "reprojected.vrt")
+            _run(
+                [
+                    "gdalwarp",
+                    *config,
+                    "-of",
+                    "VRT",
+                    "-t_srs",
+                    dst_crs,
+                    "-te",
+                    *[repr(float(v)) for v in target],
+                    "-tr",
+                    repr(size[0]),
+                    repr(size[1]),
+                    "-r",
+                    "bilinear",
+                    # RGB without alpha would get black where there is no data
+                    *(["-dstalpha"] if grid.bands == 3 else []),
+                    source,
+                    warped,
+                ],
+                run=run,
+                log=log,
+            )
+            source = warped
+            grid = read_source_grid(source, config, run=run, log=log)
+            window = (0, 0, grid.width, grid.height)
+        windows = tile_windows(window, tile_pixels)
+        bands = (
+            ["-b", "1", "-b", "2", "-b", "3", "-mask", "4"] if grid.bands == 4 else []
+        )
         names = []
         for done, (row, column, x, y, width, height) in enumerate(windows):
             if should_continue is not None and not should_continue():
